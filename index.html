@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech coach</title>
+<meta name="claude:search" content="A free speech practice app that listens to a practice talk or a reading aloud and shows pace in words per minute, pauses, filler words, how the voice rises and falls, volume steadiness and an estimated confidence score. You record a take or pick a voice recording, then read plain feedback and watch your progress in a history of past takes. Dark plum screen with a big rose record button and a pitch chart, like a voice coach or a public speaking trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, encouraging coach beside you at the lectern; plain words, no jargon.
+   IDEA: a voice meter in a studio booth; one big button, the line your voice draws.
+   PICTURE: the live pitch trace and the record button, then the same trace as a results chart.
+   COLOUR and TYPE: Night desk; plum-black ground, white ink, rose accent, dusk support; Inter Tight 300 for big figures, Inter for text.
+   LAYOUT: one column on a phone; tabs, stage, results, history; wider screens put score beside the measures. */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#fff;--soft:#cdbfd6;--dusk:#8f7aa8;--rose:#ff8fa3;--ok:#9be3c0;--warn:#ffc98f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1100px;margin:0 auto}
+h1{font:300 clamp(32px,6vw,48px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+p{margin:0 0 10px}.soft{color:var(--soft)}.small{font-size:14px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,.btn:focus-within,textarea:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.tabs button[aria-selected=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.topic{font:300 clamp(22px,4vw,30px)/1.25 "Inter Tight",sans-serif}
+textarea{width:100%;min-height:150px;font:16px/1.6 Inter,sans-serif;background:#140b18;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px}
+.big{font:400 clamp(24px,5vw,34px)/1.9 Georgia,"Times New Roman",serif;letter-spacing:.01em;max-width:34ch;margin:8px auto;white-space:pre-wrap}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+.fig{position:relative;min-height:180px;background:#140b18;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;left:14px;top:12px;font-size:13px;color:var(--dusk)}
+.live{position:absolute;left:14px;right:14px;bottom:10px;font-size:15px;color:var(--soft);max-height:3.2em;overflow:hidden}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:10px}
+.rec{width:120px;height:120px;border-radius:50%;background:var(--rose);color:#1a0f1f;border:0;font-size:18px;box-shadow:0 0 0 8px rgba(255,143,163,.18)}
+.rec.on{background:#fff;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 18px rgba(255,143,163,.08)}}
+@media(prefers-reduced-motion:reduce){.rec.on{animation:none}}
+.timer{font:300 40px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.file{position:relative;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.status{min-height:1.5em;text-align:center;color:var(--soft);font-size:14px;max-width:46ch}
+.res{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.res{grid-template-columns:minmax(0,300px) minmax(0,1fr)}.stage{grid-template-columns:minmax(0,1fr) 220px}}
+.score{font:300 clamp(64px,14vw,96px)/1 "Inter Tight",sans-serif;color:var(--rose)}
+.meas{display:grid;gap:10px}
+.m{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.m b{font-weight:600}.m .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bar{height:8px;border-radius:4px;background:#140b18;overflow:hidden}.bar i{display:block;height:100%;background:var(--dusk)}
+.m small{grid-column:1/-1;color:var(--soft);font-size:14px}
+ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
+mark{background:var(--rose);color:#1a0f1f;border-radius:4px;padding:0 3px}
+.tx{background:#140b18;border-radius:12px;padding:12px;max-height:220px;overflow:auto;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--dusk);font-weight:600}
+.trend{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.trend .fig{min-height:150px}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ask{display:none}.ask.show{display:flex}
+[hidden]{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--dusk)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<main class="band">
+  <h1>Speech coach</h1>
+  <p class="soft">Speak, then see your pace, pauses, filler words and how your voice rises and falls. Free, and your takes stay on this device.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-talk" aria-selected="true" data-tab="talk">Talk</button>
+    <button role="tab" id="tab-read" aria-selected="false" data-tab="read">Read aloud</button>
+    <button role="tab" id="tab-history" aria-selected="false" data-tab="history">Progress</button>
+  </div>
+
+  <section id="talk" class="card">
+    <p class="soft small">Talk for about a minute on this topic, or any topic you like.</p>
+    <p class="topic" id="topic"></p>
+    <button id="newTopic">New topic</button>
+  </section>
+
+  <section id="read" class="card" hidden>
+    <div id="readEdit">
+      <p class="soft small">Paste the passage you want to read aloud. The sample below is Psalm 23 (King James Version); replace it with your own.</p>
+      <textarea id="passage" aria-label="Passage to read"></textarea>
+      <div class="row" style="margin-top:10px"><button id="showBig">Show in large print</button></div>
+    </div>
+    <div id="readBig" hidden>
+      <div class="big" id="bigText"></div>
+      <div class="row" style="justify-content:center"><button id="editPassage">Change passage</button></div>
+    </div>
+  </section>
+
+  <section id="stage" class="stage">
+    <div class="fig" id="liveFig"><canvas id="liveCv"></canvas><span class="hint" id="liveHint">Your voice will draw here: higher notes up, lower notes down.</span><div class="live" id="liveText"></div></div>
+    <div class="ctl">
+      <button class="rec" id="recBtn" aria-live="polite">Start</button>
+      <div class="timer" id="timer">0:00</div>
+      <label class="btn file">Use a recording<input type="file" id="fileIn" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac,.ogg,.webm"></label>
+      <div class="status" id="status" role="status"></div>
+    </div>
+  </section>
+
+  <section id="results" class="card" hidden aria-live="polite">
+    <div class="res">
+      <div>
+        <p class="soft small" style="margin:0">Confidence estimate</p>
+        <div class="score" id="score">0</div>
+        <p id="scoreWord" style="font-weight:600"></p>
+        <p class="soft small">Built from your pace, pauses, filler words, voice movement and volume. It is an estimate; it can't hear meaning or how you feel.</p>
+        <div id="why"></div>
+      </div>
+      <div>
+        <div class="meas" id="meas"></div>
+      </div>
+    </div>
+    <h2 style="margin-top:20px">How your voice moved</h2>
+    <p class="soft small">Dots are your voice pitch (higher up, lower down). Shaded bands are speech; gaps are pauses, and long pauses are marked in rose.</p>
+    <div class="fig" id="chartFig" style="min-height:240px"><svg id="chart"></svg></div>
+    <div id="txWrap" hidden><h2 style="margin-top:20px">What I heard</h2><div class="tx" id="tx"></div></div>
+  </section>
+
+  <section id="history" class="card" hidden>
+    <h2>Your progress</h2>
+    <div id="histEmpty" class="soft">No takes yet. Record your first one and it will show up here.</div>
+    <div id="histBody" hidden>
+      <div class="trend">
+        <div><p class="small soft" style="margin:0 0 6px">Filler words per minute (lower is better)</p><div class="fig"><svg id="trFill"></svg></div></div>
+        <div><p class="small soft" style="margin:0 0 6px">Pace in words per minute (130 to 160 is a good range)</p><div class="fig"><svg id="trPace"></svg></div></div>
+      </div>
+      <div class="scroll" style="margin-top:16px"><table class="stack"><thead><tr><th>When</th><th>Type</th><th>Length</th><th>Pace</th><th>Fillers/min</th><th>Pauses/min</th><th>Score</th></tr></thead><tbody id="histRows"></tbody></table></div>
+      <div class="row" style="margin-top:14px"><button id="clearBtn">Clear history</button>
+        <span class="ask row" id="clearAsk"><span>Delete all takes?</span><button id="clearYes">Yes, delete</button><button id="clearNo">Keep them</button></span></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>How it works and what to know</summary>
+    <ul class="small soft">
+      <li>Pitch, pauses and volume come straight from the sound of your voice, so they work in any browser.</li>
+      <li>Filler words need speech recognition. It often leaves out "um" and "uh", so the filler count may be too low. To help, the app also listens for held "uhhh" sounds and shows them as a separate estimate.</li>
+      <li>Some browsers, notably on iPhone, limit speech recognition. Pace is then estimated from syllables, and the other measures still work.</li>
+      <li>If the Start button can't reach your microphone on this page, record with your phone's voice recorder and tap "Use a recording".</li>
+      <li>On a computer, Chrome's speech recognition sends audio to Google to turn it into words. Your takes and history stay in this browser.</li>
+    </ul>
+  </details>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TOPICS=["Tell a story about a time someone helped you when you needed it.","Explain one lesson you've learned about running a business.","Describe a perfect Saturday from start to finish.","Give a one-minute welcome to first-time visitors at a gathering.","Explain how you decide whether an idea is worth doing.","Describe a place that matters to you and why.","Teach someone a skill you know well, step by step.","Share what you would tell your younger self about work.","Make the case for one habit everyone should build.","Describe the best advice you've ever been given.","Explain how you plan a busy week.","Tell the story of a mistake that taught you something."];
+const PSALM="The Lord is my shepherd; I shall not want.\nHe maketh me to lie down in green pastures: he leadeth me beside the still waters.\nHe restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.\nYea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.\nThou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.\nSurely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the Lord for ever.";
+const KEY="speechCoach.v1";
+const store={get(k,d){try{const v=localStorage.getItem(KEY+"."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(KEY+"."+k,JSON.stringify(v))}catch(e){}}};
+let mode="talk",ti=Math.floor(Math.random()*TOPICS.length);
+const passage=$("#passage");passage.value=store.get("passage",PSALM);
+passage.addEventListener("input",()=>store.set("passage",passage.value));
+$("#topic").textContent=TOPICS[ti];
+$("#newTopic").onclick=()=>{ti=(ti+1)%TOPICS.length;$("#topic").textContent=TOPICS[ti]};
+$("#showBig").onclick=()=>{$("#bigText").textContent=passage.value.trim()||PSALM;$("#readEdit").hidden=true;$("#readBig").hidden=false};
+$("#editPassage").onclick=()=>{$("#readEdit").hidden=false;$("#readBig").hidden=true};
+function showTab(t){if(rec)return;for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",b.dataset.tab===t);
+  $("#talk").hidden=t!=="talk";$("#read").hidden=t!=="read";$("#history").hidden=t!=="history";$("#stage").hidden=t==="history";
+  if(t!=="history"){mode=t;if(lastResult&&lastResult.mode!==t)$("#results").hidden=true}else{$("#results").hidden=true;renderHistory()}
+  if(t==="read"&&$("#readBig").hidden&&passage.value.trim())$("#showBig").click()}
+for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>showTab(b.dataset.tab);
+
+/* ---------- sound measures ---------- */
+const HOP=0.02;
+function frameFeat(buf,sr){let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];const db=10*Math.log10(s/buf.length+1e-12);
+  const D=Math.max(1,Math.round(sr/12000)),n=Math.floor(buf.length/D),x=new Float32Array(n);
+  for(let i=0;i<n;i++){let a=0;for(let j=0;j<D;j++)a+=buf[i*D+j];x[i]=a/D}
+  return{db,f0:db>-60?yin(x,sr/D):0}}
+function yin(x,sr){const minL=Math.floor(sr/420),maxL=Math.min(Math.floor(sr/65),x.length>>1),W=x.length-maxL;if(W<64)return 0;
+  const c=new Float32Array(maxL+2);let run=0;c[0]=1;
+  for(let t=1;t<=maxL+1&&t+W<=x.length;t++){let s=0;for(let i=0;i<W;i++){const d=x[i]-x[i+t];s+=d*d}run+=s;c[t]=run>0?s*t/run:1}
+  let tau=-1;for(let t=minL;t<=maxL;t++){if(c[t]<0.15){while(t+1<=maxL&&c[t+1]<c[t])t++;tau=t;break}}
+  if(tau<0){let m=1,mt=-1;for(let t=minL;t<=maxL;t++)if(c[t]<m){m=c[t];mt=t}if(m>0.3)return 0;tau=mt}
+  const a=c[tau-1],b=c[tau],d=c[tau+1]??b,den=a-2*b+d,sh=den?0.5*(a-d)/den:0;return sr/(tau+(Math.abs(sh)<1?sh:0))}
+const pct=(arr,p)=>{if(!arr.length)return 0;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+const FILLERS=[["um",/\b(um+|umm+|erm+|hmm+)\b/g],["uh",/\b(uh+|er|ah+)\b/g],["like",/\blike\b/g],["you know",/\byou know\b/g],["so",/\bso\b/g],["basically",/\bbasically\b/g],["actually",/\bactually\b/g],["I mean",/\bi mean\b/g]];
+const words=s=>(s.toLowerCase().match(/[a-z0-9']+/g)||[]);
+function countFillers(text,ref){const t=" "+text.toLowerCase()+" ",r=" "+(ref||"").toLowerCase()+" ",out={};let total=0;
+  for(const[k,re]of FILLERS){const n=(t.match(re)||[]).length,m=ref?(r.match(re)||[]).length:0,v=Math.max(0,n-m);if(v){out[k]=v;total+=v}}return{out,total}}
+
+function analyze(o){ // o: {frames:[{t,db,f0}], dur, text, wordTimes:[t], passage, mode, src}
+  const F=o.frames||[],hasAudio=F.length>50,R={mode:o.mode,src:o.src,dur:o.dur,notes:[]};
+  let runs=[],pauses=[],speakT=0,syl=0,held=0;
+  if(hasAudio){
+    const dbs=F.map(f=>f.db),floor=pct(dbs,0.1),top=pct(dbs,0.95),thr=floor+Math.max(6,0.3*(top-floor));
+    if(top-floor<12)R.notes.push("The recording is quiet or noisy, so pauses and pace are less certain. Try holding the phone closer.");
+    let sp=F.map(f=>f.db>thr);
+    const fill=(val,maxLen)=>{let i=0;while(i<sp.length){if(sp[i]===val){let j=i;while(j<sp.length&&sp[j]===val)j++;if(i>0&&j<sp.length&&(j-i)*HOP<maxLen)for(let k=i;k<j;k++)sp[k]=!val;i=j}else i++}};
+    fill(false,0.2);fill(true,0.08);
+    for(let i=0;i<sp.length;){if(sp[i]){let j=i;while(j<sp.length&&sp[j])j++;runs.push([i,j]);i=j}else i++}
+    if(!runs.length)return{error:"I couldn't hear any speech in that take. Check the microphone or recording and try again."};
+    for(let k=1;k<runs.length;k++)pauses.push({at:F[runs[k-1][1]-1].t,len:(runs[k][0]-runs[k-1][1])*HOP});
+    const st=F[runs[0][0]].t,en=F[runs[runs.length-1][1]-1].t;speakT=Math.max(1,en-st);
+    const env=dbs.map((v,i)=>(dbs[Math.max(0,i-1)]+v+dbs[Math.min(dbs.length-1,i+1)])/3);
+    for(const[a,b]of runs){let kept=[];
+      for(let i=Math.max(a,1);i<b-1;i++){if(!(env[i]>=env[i-1]&&env[i]>env[i+1]&&env[i]>thr+3))continue;
+        if(!(F[i].f0||F[i-1].f0||F[i+1].f0))continue;
+        const prev=kept[kept.length-1];if(prev==null){kept.push(i);continue}
+        let dip=Infinity;for(let k=prev;k<=i;k++)dip=Math.min(dip,env[k]);
+        if((i-prev)*HOP>=0.1&&dip<=Math.min(env[prev],env[i])-2)kept.push(i);else if(env[i]>env[prev])kept[kept.length-1]=i}
+      syl+=kept.length;
+      let i=a;while(i<b){if(!F[i].f0){i++;continue}let j=i;while(j<b&&F[j].f0)j++;
+        if((j-i)*HOP>=0.4){const seg=F.slice(i,j),stv=seg.map(f=>12*Math.log2(f.f0)),lv=seg.map(f=>f.db);if(sd(stv)<0.6&&sd(lv)<2.2)held++}i=j}}
+    const v0=F.filter((f,i)=>f.f0&&sp[i]),med=pct(v0.map(f=>f.f0),0.5)||1,vf=v0.filter(f=>Math.abs(12*Math.log2(f.f0/med))<=12),semi=vf.map(f=>12*Math.log2(f.f0/med));
+    R.pitch={sd:sd(semi),range:pct(semi,0.9)-pct(semi,0.1),med,pts:vf.map((f,k)=>[f.t,semi[k]])};
+    if(vf.length<30)R.pitch=null;
+    const runDb=[],drops=[];
+    for(const[a,b]of runs){if((b-a)*HOP<0.4)continue;const seg=dbs.slice(a,b);runDb.push(mean(seg));
+      if((b-a)*HOP>=1.2){const h=Math.floor(seg.length/2),q=Math.floor(seg.length*0.75);drops.push(mean(seg.slice(0,h))-mean(seg.slice(q)))}}
+    R.vol={sd:runDb.length>1?sd(runDb):0,drop:drops.length?mean(drops):0};
+    R.runs=runs.map(([a,b])=>[F[a].t,F[b-1].t]);R.held=held;
+  }else if(o.wordTimes&&o.wordTimes.length>3){
+    const w=o.wordTimes;speakT=Math.max(1,w[w.length-1]-w[0]);
+    for(let k=1;k<w.length;k++){const g=w[k]-w[k-1];if(g>1.0)pauses.push({at:w[k-1],len:g-0.4})}
+    R.notes.push("Only words were available here, so pauses are rough and there is no pitch or volume reading.");
+  }else return{error:"That take was too short to measure. Try speaking for at least 20 seconds."};
+  if(speakT<8)R.notes.push("Short takes give shaky numbers; a minute or more is better.");
+  const tw=words(o.text||""),pw=o.mode==="read"?words(o.passage||""):[];
+  let wpm,wpmSrc;
+  if(tw.length>=8){wpm=tw.length/speakT*60;wpmSrc="from the words I heard"}
+  else if(pw.length>=8&&hasAudio){wpm=pw.length/speakT*60;wpmSrc="from the passage length"}
+  else if(hasAudio){wpm=syl/1.45/speakT*60;wpmSrc="estimated from syllables"}
+  R.wpm=wpm;R.wpmSrc=wpmSrc;R.speakT=speakT;
+  const real=pauses.filter(p=>p.len>=0.35);R.pauses=real.length;R.longPauses=real.filter(p=>p.len>=2).length;R.pauseList=real;
+  R.pausePerMin=real.length/speakT*60;
+  const streak=[];if(R.runs){let s0=R.runs[0][0];for(let k=0;k<R.runs.length;k++){const nx=R.runs[k+1];if(!nx||nx[0]-R.runs[k][1]>=0.35){streak.push(R.runs[k][1]-s0);if(nx)s0=nx[0]}}}
+  R.longStretch=streak.filter(s=>s>=15).length;R.avgStretch=streak.length?mean(streak):speakT/(real.length+1);
+  if(o.mode==="read"&&o.passage){R.breaks=(o.passage.match(/[,;:.!?]/g)||[]).length}
+  R.text=o.text||"";
+  const fc=countFillers(R.text,o.mode==="read"?o.passage:"");R.fill=fc.out;R.fillTotal=tw.length?fc.total:null;
+  const fillN=Math.max(R.fillTotal||0,R.held||0);R.fillPerMin=fillN/speakT*60;
+  // confidence parts, each 0..1
+  const lin=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
+  const P=[];
+  if(wpm){const s=wpm<130?lin(wpm,90,130):wpm>170?1-lin(wpm,170,215):1;
+    P.push({k:"Pace",s,w:.2,txt:wpm<125?`Your pace was on the slow side (${Math.round(wpm)} words a minute). About 130 to 160 sounds sure and easy to follow.`:wpm>175?`You spoke fast (${Math.round(wpm)} words a minute). Slowing toward 140 to 160 gives people time to take it in.`:`Your pace of ${Math.round(wpm)} words a minute is easy to follow.`})}
+  {const a=R.avgStretch;let s=a>12?1-lin(a,12,25):a<1.5?lin(a,0.6,1.5):1;s=Math.max(0,s-0.12*R.longPauses-0.15*R.longStretch);
+    P.push({k:"Pauses",s,w:.2,txt:R.longStretch?`You went ${R.longStretch} time${R.longStretch>1?"s":""} for 15 seconds or more without a pause. A short stop at the end of each thought sounds calmer.`:R.longPauses>2?`There were ${R.longPauses} long pauses of 2 seconds or more. A short pause is good; long ones can sound like losing the thread.`:a<1.5?"Your speech came in very short bursts. Joining words into full phrases sounds surer.":"You paused well between thoughts."})}
+  {const f=R.fillPerMin,s=1-lin(f,1,8);P.push({k:"Fillers",s,w:.25,txt:f<=1.5?"Hardly any filler words. Well done.":`About ${f.toFixed(1)} filler words a minute. Try a silent pause in place of each one.`})}
+  if(R.pitch){const s=lin(R.pitch.sd,1.2,3.2);P.push({k:"Voice movement",s,w:.2,txt:R.pitch.sd<2?"Your voice stayed quite flat. Let it rise and fall on the words that matter.":"Your voice rose and fell naturally, which keeps people listening."})}
+  if(R.vol){const s=(1-lin(R.vol.sd,3,9)+1-lin(R.vol.drop,3,10))/2;P.push({k:"Volume",s,w:.15,txt:R.vol.drop>5?"You tended to fade at the ends of sentences. Keep your voice up to the last word.":R.vol.sd>6?"Your volume went up and down a lot between phrases.":"Your volume was steady, which sounds assured."})}
+  const W=P.reduce((a,p)=>a+p.w,0);R.score=Math.round(100*P.reduce((a,p)=>a+p.s*p.w,0)/W);R.parts=P;
+  return R}
+
+/* ---------- live recording ---------- */
+let rec=null,lastResult=null,dict=null,dictReady=false,dRec=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const micBlocked=(()=>{try{const fp=document.permissionsPolicy||document.featurePolicy;return fp&&fp.allowsFeature?!fp.allowsFeature("microphone"):false}catch(e){return false}})();
+const status=t=>{$("#status").textContent=t};
+if(micBlocked)status("This page can't use the microphone directly. Tap \"Use a recording\" to pick a voice memo.");
+if(window.claude&&window.claude.use){window.claude.use("dictation").then(d=>{if(!d)return;dict=d;dictReady=true;
+  d.onPartial(({text})=>{if(dRec){dRec.interim=text;liveWords(dRec)}});
+  d.onFinal(({text})=>{if(dRec){dRec.finals.push(text);dRec.interim="";liveWords(dRec)}});
+  d.onState(({state,reason})=>{if(rec&&rec===dRec&&state==="idle"&&reason!=="stopped")stopRec()});
+  if(micBlocked)status("The microphone can't record sound on this page, but Start will catch your words. For pitch and volume, tap \"Use a recording\".")}).catch(()=>{})}
+function liveWords(r){const all=(r.finals.join(" ")+" "+(r.interim||"")).trim(),n=words(all).length,t=(performance.now()-r.t0)/1000;
+  while(r.wordTimes.length<n)r.wordTimes.push(t);$("#liveText").textContent=all.split(/\s+/).slice(-24).join(" ");$("#liveHint").hidden=true}
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+$("#recBtn").onclick=()=>{if(rec){stopRec();return}
+  if(micBlocked){if(!dictReady){status("This page can't use the microphone. Tap \"Use a recording\" and pick a voice memo instead.");return}
+    rec=dRec={kind:"dict",t0:performance.now(),finals:[],interim:"",wordTimes:[],frames:[]};
+    dict.start().then(()=>{},e=>{status(e&&(e.message||e.code||e)==="not_granted"?"Speech to text wasn't allowed. You can still use a recording.":"Couldn't start listening. Try again, or use a recording.");if(rec)clearInterval(rec.tick);rec=dRec=null;setRecUI(false)});
+    setRecUI(true);return}
+  startMic()};
+async function startMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status("This browser can't reach the microphone here. Tap \"Use a recording\" instead.");return}
+  const ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{}); // made inside the tap so phones allow sound
+  let stream;status("Asking for the microphone…");
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){ac.close();status("The microphone wasn't available here. Tap \"Use a recording\" and pick a voice memo instead.");return}
+  try{await ac.resume()}catch(e){}
+  const src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=2048;src.connect(an);
+  const buf=new Float32Array(an.fftSize);
+  rec={kind:"mic",ac,stream,an,buf,frames:[],t0:performance.now(),finals:[],interim:"",wordTimes:[]};
+  rec.iv=setInterval(()=>{an.getFloatTimeDomainData(buf);const f=frameFeat(buf,ac.sampleRate);f.t=(performance.now()-rec.t0)/1000;rec.frames.push(f)},HOP*1000);
+  if(SR){const R0=rec;try{const r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||"en-US";
+    r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)R0.finals.push(x[0].transcript);else it+=x[0].transcript}R0.interim=it;liveWords(R0)};
+    r.onerror=e=>{if(["not-allowed","service-not-allowed","audio-capture","language-not-supported"].includes(e.error))R0.noSR=true};
+    r.onend=()=>{if(rec!==R0||R0.noSR)return;const now=performance.now();if(now-(R0.srAt||0)<1500&&++R0.srFails>3){R0.noSR=true;return}R0.srAt=now;try{r.start()}catch(e){}};
+    R0.sr=r;R0.srFails=0;R0.srAt=performance.now();r.start()}catch(e){R0.noSR=true}}
+  else rec.noSR=true;
+  setRecUI(true);status(rec.noSR?"Listening. Word recognition isn't available in this browser, so pace will be estimated.":"Listening… tap Stop when you finish.");drawLive()}
+function setRecUI(on){const b=$("#recBtn");b.textContent=on?"Stop":"Start";b.classList.toggle("on",on);$("#fileIn").disabled=on;
+  if(on){$("#results").hidden=true;$("#liveText").textContent="";$("#liveHint").hidden=false;if(rec.kind==="dict")status("Listening for your words… tap Stop when you finish.");
+    rec.tick=setInterval(()=>{$("#timer").textContent=fmt((performance.now()-rec.t0)/1000)},250)}}
+async function stopRec(){const r=rec;if(!r)return;rec=null;clearInterval(r.tick);clearInterval(r.iv);setRecUI(false);
+  const dur=(performance.now()-r.t0)/1000;
+  if(r.kind==="dict"){try{await dict.stop()}catch(e){}dRec=null}
+  if(r.sr){r.sr.onend=null;try{r.sr.stop()}catch(e){}await new Promise(z=>setTimeout(z,600))}
+  if(r.stream)r.stream.getTracks().forEach(t=>t.stop());if(r.ac)r.ac.close();
+  const text=(r.finals.join(" ")+" "+(r.interim||"")).trim();
+  finish({frames:r.frames,dur,text,wordTimes:r.wordTimes,src:r.kind==="dict"?"words":"live"})}
+function drawLive(){const cv=$("#liveCv"),ctx=cv.getContext("2d"),dpr=window.devicePixelRatio||1;
+  const loop=()=>{if(!rec||rec.kind!=="mic")return;const W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);const now=(performance.now()-rec.t0)/1000,span=8,fr=rec.frames;
+    const vs=fr.filter(f=>f.f0).map(f=>f.f0),med=vs.length?pct(vs.slice(-400),0.5):150;
+    for(let i=fr.length-1;i>=0&&fr[i].t>now-span;i--){const f=fr[i],x=W-(now-f.t)/span*W;const lv=Math.max(0,Math.min(1,(f.db+70)/60));
+      ctx.fillStyle="rgba(143,122,168,.35)";ctx.fillRect(x,H-lv*H*0.35,2,lv*H*0.35);
+      if(f.f0&&f.db>-55){const st=12*Math.log2(f.f0/med),y=H/2-st/12*(H*0.4);ctx.fillStyle="#ff8fa3";ctx.fillRect(x-1.5,y-1.5,3,3)}}
+    if(fr.length>10)$("#liveHint").hidden=true;requestAnimationFrame(loop)};loop()}
+
+/* ---------- recording files ---------- */
+$("#fileIn").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;
+  status("Reading the recording…");$("#results").hidden=true;
+  try{const ab=await file.arrayBuffer(),AC=window.AudioContext||window.webkitAudioContext,ac=new AC();
+    const audio=await new Promise((ok,no)=>{const p=ac.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)});ac.close&&ac.close();
+    const sr=audio.sampleRate,n=audio.length,ch=audio.numberOfChannels,data=new Float32Array(n);
+    for(let c=0;c<ch;c++){const d=audio.getChannelData(c);for(let i=0;i<n;i++)data[i]+=d[i]/ch}
+    const win=Math.round(sr*0.043),hop=Math.round(sr*HOP),frames=[];
+    for(let s=0;s+win<=n;s+=hop){const f=frameFeat(data.subarray(s,s+win),sr);f.t=s/sr;frames.push(f);
+      if(frames.length%1500===0){status(`Measuring… ${Math.round(s/n*100)}%`);await new Promise(z=>setTimeout(z,0))}}
+    $("#timer").textContent=fmt(n/sr);finish({frames,dur:n/sr,text:"",wordTimes:[],src:"file"})}
+  catch(err){status("I couldn't read that file. Try an .m4a, .mp3 or .wav voice recording.")}};
+
+/* ---------- results ---------- */
+function finish(o){o.mode=mode;o.passage=mode==="read"?passage.value:"";const R=analyze(o);
+  if(R.error){status(R.error);return}
+  status(R.notes.join(" "));lastResult=R;render(R);
+  const h=store.get("takes",[]);const d=new Date();
+  h.push({at:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`,mode:R.mode,src:R.src,dur:Math.round(R.dur),wpm:R.wpm?Math.round(R.wpm):null,fpm:+R.fillPerMin.toFixed(1),ppm:+R.pausePerMin.toFixed(1),score:R.score});
+  store.set("takes",h.slice(-200))}
+function render(R){$("#results").hidden=false;$("#score").textContent=R.score;
+  $("#scoreWord").textContent=R.score>=80?"Sounds confident":R.score>=60?"Mostly steady":"Room to grow, and that's what practice is for";
+  const good=R.parts.filter(p=>p.s>=0.75),bad=R.parts.filter(p=>p.s<0.75).sort((a,b)=>a.s-b.s);
+  $("#why").innerHTML=(good.length?`<p style="margin:12px 0 0;font-weight:600">What helped</p><ul>${good.map(p=>`<li>${esc(p.txt)}</li>`).join("")}</ul>`:"")+(bad.length?`<p style="margin:12px 0 0;font-weight:600">What to work on</p><ul>${bad.map(p=>`<li>${esc(p.txt)}</li>`).join("")}</ul>`:"");
+  const fillTxt=R.fillTotal==null?"none recognised, so only held sounds are counted":Object.entries(R.fill).map(([k,v])=>`"${k}" ${v}`).join(", ")||"none heard";
+  const rows=[
+    ["Pace",R.wpm?`${Math.round(R.wpm)} wpm`:"n/a",R.wpm?Math.min(1,R.wpm/220):0,R.wpm?`Words per minute, ${R.wpmSrc}. Speaking time ${fmt(R.speakT)}.`:"Not enough to measure."],
+    ["Pauses",`${R.pauses}`,Math.min(1,R.pausePerMin/30),`${R.pausePerMin.toFixed(1)} a minute. ${R.longPauses} of 2 seconds or more. ${R.longStretch} stretch${R.longStretch===1?"":"es"} of 15 seconds without a pause.`+(R.breaks!=null?` The passage has ${R.breaks} commas and full stops where a pause fits.`:"")],
+    ["Fillers",R.fillTotal==null?`~${R.held||0}`:`${R.fillTotal}`,Math.min(1,R.fillPerMin/10),`${R.fillPerMin.toFixed(1)} a minute. Words: ${fillTxt}.`+(R.held!=null?` Held "uhhh" sounds: ${R.held} (estimate).`:"")],
+    ["Voice movement",R.pitch?`${R.pitch.range.toFixed(1)} st`:"n/a",R.pitch?Math.min(1,R.pitch.sd/5):0,R.pitch?`Range in semitones (musical steps). Variation ${R.pitch.sd.toFixed(1)}; under 2 sounds flat, 2.5 to 5 sounds lively.`:"Needs sound, not just words."],
+    ["Volume",R.vol?`±${R.vol.sd.toFixed(1)} dB`:"n/a",R.vol?Math.min(1,R.vol.sd/10):0,R.vol?`How much loudness changed between phrases. Sentence endings dropped by ${Math.max(0,R.vol.drop).toFixed(1)} dB on average; under 4 is steady.`:"Needs sound, not just words."]];
+  $("#meas").innerHTML=rows.map(r=>`<div class="m"><b>${r[0]}</b><div class="bar"><i style="width:${Math.round(r[2]*100)}%"></i></div><span class="v">${esc(r[1])}</span><small>${esc(r[3])}</small></div>`).join("");
+  if(R.text){let h=esc(R.text);for(const[,re]of FILLERS)h=h.replace(new RegExp(re.source,"gi"),m=>`<mark>${m}</mark>`);$("#tx").innerHTML=h;$("#txWrap").hidden=false}else $("#txWrap").hidden=true;
+  drawChart();$("#results").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+const chart=$("#chart");
+function drawChart(){const R=lastResult;if(!R||$("#results").hidden)return;const W=chart.clientWidth,H=chart.clientHeight;if(!W)return;
+  const T=Math.max(1,R.dur),x=t=>12+t/T*(W-24),pad=26,mid=(H-pad)/2,y=s=>mid-Math.max(-12,Math.min(12,s))/12*(mid-14);
+  let g=`<line x1="12" x2="${W-12}" y1="${mid}" y2="${mid}" stroke="#3a2742"/>`;
+  g+=`<text x="14" y="16" fill="#8f7aa8" font-size="12">higher</text><text x="14" y="${H-pad-6}" fill="#8f7aa8" font-size="12">lower</text>`;
+  for(const[a,b]of R.runs||[])g+=`<rect x="${x(a)}" y="${H-pad+6}" width="${Math.max(1,x(b)-x(a))}" height="10" rx="2" fill="#8f7aa8" opacity=".7"/>`;
+  for(const p of R.pauseList||[])if(p.len>=2)g+=`<rect x="${x(p.at)}" y="${H-pad+4}" width="${Math.max(2,x(p.at+p.len)-x(p.at))}" height="14" rx="2" fill="#ff8fa3"/>`;
+  if(R.pitch){const step=Math.max(1,Math.floor(R.pitch.pts.length/1500));for(let i=0;i<R.pitch.pts.length;i+=step){const[t,s]=R.pitch.pts[i];g+=`<circle cx="${x(t).toFixed(1)}" cy="${y(s).toFixed(1)}" r="1.6" fill="#ff8fa3"/>`}}
+  else g+=`<text x="${W/2}" y="${mid-8}" text-anchor="middle" fill="#cdbfd6" font-size="14">No pitch reading for this take</text>`;
+  if(W>420)g+=`<text x="${W-12}" y="16" text-anchor="end" fill="#8f7aa8" font-size="12">${fmt(T)}</text>`;
+  chart.innerHTML=g}
+const ro=new ResizeObserver(()=>{drawChart();drawTrends()});ro.observe(chart);ro.observe($("#trFill"));
+
+/* ---------- history ---------- */
+function line(svg,vals,lo,hi,band){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const n=vals.length,x=i=>16+(n<2?0.5:i/(n-1))*(W-32),y=v=>H-14-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(H-30);
+  let g=band?`<rect x="0" width="${W}" y="${y(band[1])}" height="${y(band[0])-y(band[1])}" fill="#8f7aa8" opacity=".18"/>`:"";
+  const pts=vals.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);
+  if(pts.length>1)g+=`<polyline fill="none" stroke="#ff8fa3" stroke-width="2" points="${pts.map(p=>p.join(",")).join(" ")}"/>`;
+  g+=pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#ff8fa3"/>`).join("");
+  const lastV=vals.filter(v=>v!=null).pop();if(lastV!=null)g+=`<text x="${W-12}" y="16" text-anchor="end" fill="#fff" font-size="13">latest ${lastV}</text>`;
+  svg.innerHTML=g}
+function drawTrends(){if($("#history").hidden)return;const h=store.get("takes",[]).slice(-20);if(!h.length)return;
+  line($("#trFill"),h.map(t=>t.fpm),0,Math.max(6,...h.map(t=>t.fpm||0)));line($("#trPace"),h.map(t=>t.wpm),80,220,[130,160])}
+function renderHistory(){const h=store.get("takes",[]);$("#histEmpty").hidden=!!h.length;$("#histBody").hidden=!h.length;
+  const src={live:"live",file:"recording",words:"words only"};
+  $("#histRows").innerHTML=h.slice().reverse().map(t=>`<tr><td>${esc(t.at)}</td><td>${t.mode==="read"?"Reading":"Talk"} (${esc(src[t.src]||t.src)})</td><td>${fmt(+t.dur||0)}</td><td>${t.wpm==null?"n/a":+t.wpm}</td><td>${+t.fpm}</td><td>${+t.ppm}</td><td>${+t.score}</td></tr>`).join("");
+  requestAnimationFrame(drawTrends)}
+$("#clearBtn").onclick=()=>$("#clearAsk").classList.add("show");
+$("#clearNo").onclick=()=>$("#clearAsk").classList.remove("show");
+$("#clearYes").onclick=()=>{store.set("takes",[]);$("#clearAsk").classList.remove("show");renderHistory()};
+window.__speechCoach={analyze,frameFeat,yin,countFillers};
+}
+</script>
+</body>
+</html>
