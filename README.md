@@ -1,5 +1,5 @@
 # Speech coach
 
-A free speech practice app that runs in the browser. Record a talk or read a passage aloud and see your pace, pauses, filler words, how your voice rises and falls, volume steadiness and a confidence estimate. Takes stay in your own browser.
+A free speech practice coach that runs in the browser. Record a talk or read a passage aloud, listen back to the problem moments, and see your pace, pauses, filler words, voice movement, volume and a confidence estimate. Includes daily drills, a reading guide with a pacer, and progress tracking. Takes stay in your own browser.
 
 Open it at https://larrymha.github.io/speech-coach/
