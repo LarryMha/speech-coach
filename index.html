@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Speech coach</title>
-<meta name="claude:search" content="A free speech practice coach that listens to a practice talk or a reading aloud and shows pace, pauses, filler words, how the voice rises and falls, volume and an estimated confidence score, with playback of each take and its problem moments. It has daily drills, a reading guide with pause marks, a word-by-word pacer and a read-aloud model, plus streaks and progress charts. Dark plum screen with a big rose record button, like a voice coach or public speaking trainer.">
+<meta name="claude:search" content="A free speech practice coach that listens to a practice talk or a reading aloud and shows pace, pauses, filler words, how the voice rises and falls, volume and an estimated confidence score, with playback of each take and its problem moments. It has daily drills, a vocabulary builder with a word of the day and quiz, a reading guide with pause marks, a word-by-word pacer and a read-aloud model, plus streaks and progress charts. Dark plum screen with a big rose record button, like a voice coach or public speaking trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -76,6 +76,13 @@ audio{width:100%;margin-top:10px}
 .drills{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
 .drill{background:var(--deep);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .drill h3{font:500 18px/1.25 "Inter Tight",sans-serif;margin:0}.drill p{font-size:14px;color:var(--soft);margin:0}.drill .grow{flex:1}
+.wotd{font:300 clamp(40px,10vw,60px)/1 "Inter Tight",sans-serif;margin:4px 0 6px;overflow-wrap:anywhere}
+.say{font-size:18px;color:var(--rose);margin-bottom:8px}
+.ex{font-style:italic;color:var(--soft)}
+.qz{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:10px}
+.qz button.right{background:#1f3a2e;border-color:var(--ok)}.qz button.wrong{background:#3a1a2a;border-color:var(--rose)}
+input[type=text]{width:100%;font:16px Inter,sans-serif;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 12px}
+.mine{display:grid;gap:6px;margin-top:10px}.mw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--deep);border-radius:12px;padding:8px 8px 8px 12px}.mw small{display:block;color:var(--soft)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stat{background:var(--deep);border-radius:14px;padding:12px}.stat b{display:block;font:300 clamp(28px,6vw,40px)/1 "Inter Tight",sans-serif;color:var(--rose)}.stat small{color:var(--soft);font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
@@ -97,6 +104,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <button role="tab" aria-selected="false" data-tab="talk">Talk</button>
     <button role="tab" aria-selected="false" data-tab="read">Read aloud</button>
     <button role="tab" aria-selected="false" data-tab="drills">Drills</button>
+    <button role="tab" aria-selected="false" data-tab="words">Words</button>
     <button role="tab" aria-selected="false" data-tab="history">Progress</button>
   </div>
 
@@ -110,6 +118,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <p class="topic" id="recName" style="margin-bottom:4px"></p>
     <p class="soft" id="recWhy"></p>
     <button class="pri" id="recGo">Start this drill</button>
+    <h2 style="margin-top:18px">Word of the day</h2><p style="margin:0"><b id="tdWord" style="font-size:22px"></b> <span class="soft" id="tdSay"></span></p><p class="soft" id="tdMean"></p><button id="tdOpen">Practise this word</button>
     <div id="lastBox" hidden><h2 style="margin-top:18px">Last take</h2><p id="lastTxt" class="soft"></p></div>
     <details><summary>A two-minute warm-up before you speak</summary><ul class="small soft">
       <li>Breathe in through your nose for 4, out through your mouth for 6. Do it five times.</li>
@@ -151,6 +160,26 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <h2>Drills</h2>
     <p class="soft small">Each drill trains one skill and has a goal. Today's suggestion is on the Today tab.</p>
     <div class="drills" id="drillList"></div>
+  </section>
+
+  <section id="words" class="card" hidden>
+    <p class="soft small" style="margin:0">Word of the day</p>
+    <div class="wotd" id="wWord"></div>
+    <div class="say" id="wSay"></div>
+    <p id="wMean"></p>
+    <p class="ex" id="wEx"></p>
+    <div class="row"><button class="pri" id="wUse">Use it in a talk</button><button id="wHear" hidden>Hear it</button><button id="wLearn">Mark as learned</button><button id="wNext">Next word</button></div>
+    <p class="small soft" id="wStat" style="margin-top:10px"></p>
+    <h2 style="margin-top:20px">Quick quiz</h2>
+    <p id="qQ" class="soft"></p>
+    <div class="qz" id="qA"></div>
+    <p class="small soft" id="qScore" style="margin-top:8px"></p>
+    <h2 style="margin-top:20px">My words</h2>
+    <p class="soft small">Add words you meet in a reading, a sermon or a meeting. They join your word of the day and the quiz.</p>
+    <div class="row"><input type="text" id="myW" placeholder="A word, for example: steadfast" aria-label="New word" style="flex:1 1 180px"><button id="myAdd">Add</button></div>
+    <input type="text" id="myM" placeholder="Its meaning (optional)" aria-label="Meaning" style="margin-top:8px">
+    <p class="small soft" id="myNote" style="margin-top:6px"></p>
+    <div class="mine" id="myList"></div>
   </section>
 
   <div id="drillBanner" class="banner" hidden><b id="dbName"></b><div class="small soft" id="dbGoal"></div><button id="dbEnd" style="margin-top:8px;min-height:40px">End drill</button></div>
@@ -256,12 +285,12 @@ $("#newTopic").onclick=()=>{ti=(ti+1)%TOPICS.length;$("#topic").textContent=TOPI
 
 /* ---------- tabs ---------- */
 function showTab(t){if(rec)return;tab=t;for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",b.dataset.tab===t);
-  for(const id of ["today","talk","read","drills","history"])$("#"+id).hidden=id!==t;
+  for(const id of ["today","talk","read","drills","words","history"])$("#"+id).hidden=id!==t;
   const rt=t==="talk"||t==="read";$("#stage").hidden=!rt;$("#drillBanner").hidden=!(rt&&drill);
   if(rt){if(mode!==t)$("#results").hidden=true;mode=t}else $("#results").hidden=true;
   stopPacer();stopHear();
   if(t==="read"&&$("#readBig").hidden&&readText().trim())showBig();
-  if(t==="history")renderHistory();if(t==="today")renderToday()}
+  if(t==="history")renderHistory();if(t==="today")renderToday();if(t==="words")renderWords()}
 for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>showTab(b.dataset.tab);
 
 /* ---------- reading guide ---------- */
@@ -313,6 +342,94 @@ function startDrill(id){const d=DRILLS.find(x=>x.id===id);if(!d)return;drill=d;$
   $("#readBig").hidden=true;showTab(d.tab);$("#drillBanner").scrollIntoView({block:"start"})}
 $("#dbEnd").onclick=()=>{drill=null;readSrc=null;$("#drillBanner").hidden=true;$("#pacerAuto").checked=false;if(tab==="read")showBig()};
 $("#recGo").onclick=()=>startDrill(recommend().id);
+
+/* ---------- vocabulary ---------- */
+const VOCAB=[["articulate","verb","ar-TIK-yoo-layt","To put an idea into clear words.","She articulated the plan so everyone knew their part."],
+["eloquent","adjective","EL-uh-kwent","Speaking in a smooth, clear and moving way.","His eloquent prayer settled the whole room."],
+["concise","adjective","kun-SYSE","Saying a lot in few words.","Keep the welcome concise: three sentences, then sit down."],
+["compelling","adjective","kum-PEL-ing","So interesting or convincing that people pay attention.","She told a compelling story about the first harvest."],
+["resilient","adjective","rih-ZIL-yunt","Able to recover quickly after something hard.","A resilient business learns from a bad season."],
+["diligent","adjective","DIL-ih-junt","Careful and hard-working.","Diligent farmers walk their fields every morning."],
+["integrity","noun","in-TEG-rih-tee","Being honest and keeping to strong principles.","People follow a leader with integrity."],
+["humility","noun","hyoo-MIL-ih-tee","Not thinking you are better than others.","He accepted the thanks with humility."],
+["steadfast","adjective","STED-fast","Firm and loyal; not changing.","Stay steadfast when the plan gets hard."],
+["gratitude","noun","GRAT-ih-tyood","The feeling of being thankful.","Let's begin with gratitude for everyone who served."],
+["perseverance","noun","pur-suh-VEER-uns","Keeping on even when it is difficult.","Perseverance turned a small idea into a company."],
+["compassion","noun","kum-PASH-un","Care for people who are suffering, and the wish to help.","Compassion means acting, not only feeling sorry."],
+["profound","adjective","pruh-FOUND","Very deep or very great.","That verse carries a profound promise."],
+["clarity","noun","KLAR-ih-tee","Being clear and easy to understand.","Clarity beats clever words every time."],
+["conviction","noun","kun-VIK-shun","A firm belief, and speaking as if you mean it.","She spoke with conviction, and people listened."],
+["emphasise","verb","EM-fuh-syze","To give special weight to something.","Emphasise the one word that matters in each sentence."],
+["illustrate","verb","IL-uh-strayt","To explain by giving an example or a picture.","Let me illustrate with a story from last year."],
+["pivotal","adjective","PIV-uh-tul","Of central importance; everything turns on it.","This decision is pivotal for the whole season."],
+["sustainable","adjective","suh-STAY-nuh-bul","Able to keep going for a long time.","We want sustainable growth, not a quick spike."],
+["leverage","verb","LEE-ver-ij","To use what you have to get a bigger result.","We can leverage our network to reach new clients."],
+["strategic","adjective","struh-TEE-jik","Planned to reach a long-term goal.","Every hire should be a strategic choice."],
+["tangible","adjective","TAN-juh-bul","Real and able to be seen or measured.","Show clients tangible results in the first month."],
+["collaborate","verb","kuh-LAB-uh-rayt","To work together on something.","The two teams collaborated on one shared plan."],
+["innovative","adjective","IN-uh-vay-tiv","New and original.","They found an innovative way to cut costs."],
+["prudent","adjective","PROO-dunt","Wise and careful about the future.","It is prudent to save part of every harvest."],
+["meticulous","adjective","muh-TIK-yuh-lus","Paying great attention to every detail.","A meticulous plan leaves nothing to chance."],
+["candid","adjective","KAN-did","Honest and direct.","Thank you for your candid feedback."],
+["inspire","verb","in-SPYRE","To fill someone with the wish to do something.","Her story inspired ten new volunteers."],
+["reverence","noun","REV-er-uns","Deep respect, often for God or something holy.","Read the passage with reverence and calm."],
+["redemption","noun","rih-DEMP-shun","Being saved or set free from wrong or loss.","The story ends in redemption, not defeat."],
+["righteousness","noun","RY-chus-nis","Being morally right and just.","He leadeth me in the paths of righteousness."],
+["sanctuary","noun","SANGK-choo-er-ee","A holy place, or a place of safety.","The sanctuary was quiet before the service."],
+["covenant","noun","KUV-uh-nunt","A serious promise or agreement.","God made a covenant with Noah."],
+["exhort","verb","ig-ZORT","To strongly encourage someone to do something.","I exhort you to keep serving one another."],
+["benevolent","adjective","buh-NEV-uh-lunt","Kind and wanting to do good.","A benevolent neighbour helped rebuild the barn."],
+["abundance","noun","uh-BUN-duns","A very large amount; plenty.","We gave thanks for the abundance of the harvest."],
+["endeavour","noun","en-DEV-er","A serious effort to do something.","Starting a business is a bold endeavour."],
+["discern","verb","dih-SURN","To notice or understand something that is not obvious.","Pray and discern the right path."],
+["tenacious","adjective","tuh-NAY-shus","Holding firm and not giving up.","A tenacious salesperson follows up twice."],
+["succinct","adjective","suk-SINGKT","Brief and clearly expressed.","Give a succinct answer, then stop."],
+["cultivate","verb","KUL-tih-vayt","To prepare land for crops; to grow a skill or habit.","Cultivate the habit of pausing before you answer."],
+["persuasive","adjective","per-SWAY-siv","Good at getting people to agree.","A persuasive talk ends with a clear ask."],
+["nuance","noun","NYOO-ahns","A small difference in meaning, tone or feeling.","Listen for the nuance in his reply."],
+["empathy","noun","EM-puh-thee","Understanding how someone else feels.","Empathy helps you speak to what people need."],
+["momentum","noun","muh-MEN-tum","The force that keeps something moving forward.","Let's keep the momentum going into next week."]].map(([w,pos,say,m,ex])=>({w,pos,say,m,ex}));
+const vget=()=>Object.assign({learned:{},used:{},quiz:{right:0,total:0},mine:[],skip:0},store.get("vocab",{}));
+const vset=v=>store.set("vocab",v);
+const allWords=()=>[...vget().mine.filter(x=>x.w),...VOCAB];
+function todayWord(){const list=allWords(),v=vget(),d=new Date(),n=Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+  const day=dayKey(d);if(v.cur&&v.cur.day===day&&v.cur.skip===v.skip){const k=list.find(x=>x.w===v.cur.w);if(k)return k}
+  const fresh=list.filter(x=>!v.learned[x.w]),pool=fresh.length?fresh:list,pick=pool[(n+v.skip)%pool.length];v.cur={day,skip:v.skip,w:pick.w};vset(v);return pick}
+const stemRe=w=>new RegExp("\\b"+w.toLowerCase().replace(/[^a-z']/g,"").replace(/(e|y)$/,"")+"[a-z']*\\b","g");
+function speakText(text){if(tts){tts.speak(text).catch(()=>{});return}if(synth){synth.cancel();synth.speak(new SpeechSynthesisUtterance(text))}}
+let qWord=null;
+function renderWords(){const x=todayWord(),v=vget();
+  $("#wWord").textContent=x.w;$("#wSay").textContent=(x.pos?x.pos+" · ":"")+(x.say||"");$("#wMean").textContent=x.m||"No meaning added yet.";$("#wEx").textContent=x.ex?`"${x.ex}"`:"";
+  $("#wLearn").textContent=v.learned[x.w]?"Learned ✓":"Mark as learned";$("#wHear").hidden=!(tts||synth);
+  const used=Object.keys(v.used).length;const ln=Object.keys(v.learned).length;$("#wStat").textContent=`${ln} word${ln===1?"":"s"} learned, ${used} used in a talk${v.used[x.w]?`, this one ${v.used[x.w]} time${v.used[x.w]>1?"s":""}`:""}.`;
+  newQuiz();renderMine()}
+$("#wHear").onclick=()=>{const x=todayWord();speakText(`${x.w}. ${x.w}. ${x.m||""} For example: ${x.ex||""}`)};
+$("#wLearn").onclick=()=>{const x=todayWord(),v=vget();if(v.learned[x.w])delete v.learned[x.w];else v.learned[x.w]=dayKey(new Date());vset(v);renderWords()};
+$("#wNext").onclick=()=>{const v=vget();v.skip=(v.skip||0)+1;vset(v);renderWords()};
+$("#wUse").onclick=()=>useWord(todayWord().w);
+$("#tdOpen").onclick=()=>showTab("words");
+function useWord(w){drill={id:"word",name:`Use "${w}" in a talk`,word:w,tab:"talk",about:`Talk for a minute and use the word "${w}" at least twice, naturally.`,goal:`Say "${w}" at least twice.`,
+  check:R=>R.text?(R.text.toLowerCase().match(stemRe(w))||[]).length>=2:null};
+  $("#dbName").textContent="Word practice: "+w;$("#dbGoal").textContent=drill.about;readSrc=null;$("#pacerAuto").checked=false;showTab("talk");$("#drillBanner").scrollIntoView({block:"start"})}
+function logUse(w,n){const v=vget();v.used[w]=(v.used[w]||0)+n;vset(v)}
+function newQuiz(){const list=allWords().filter(x=>x.m);if(list.length<3){$("#qQ").textContent="Add a few words with meanings to get a quiz.";$("#qA").innerHTML="";return}
+  qWord=list[Math.floor(Math.random()*list.length)];const opts=[qWord];while(opts.length<3){const o=list[Math.floor(Math.random()*list.length)];if(!opts.includes(o))opts.push(o)}opts.sort(()=>Math.random()-.5);
+  $("#qQ").textContent=`Which word means: ${qWord.m}`;$("#qA").innerHTML=opts.map(o=>`<button data-q="${esc(o.w)}">${esc(o.w)}</button>`).join("");
+  for(const b of document.querySelectorAll("[data-q]"))b.onclick=()=>{const v=vget(),ok=b.dataset.q===qWord.w;v.quiz.total++;if(ok)v.quiz.right++;vset(v);
+    for(const c of document.querySelectorAll("[data-q]")){c.disabled=true;if(c.dataset.q===qWord.w)c.classList.add("right");else if(c===b)c.classList.add("wrong")}
+    $("#qScore").textContent=(ok?"Right. ":`It was "${qWord.w}". `)+`${v.quiz.right} of ${v.quiz.total} right so far.`;setTimeout(newQuiz,1600)};
+  const v=vget();$("#qScore").textContent=v.quiz.total?`${v.quiz.right} of ${v.quiz.total} right so far.`:""}
+function renderMine(){const m=vget().mine;$("#myList").innerHTML=m.length?m.map((x,i)=>`<div class="mw"><div><b>${esc(x.w)}</b>${x.say?` <span class="rose small">${esc(x.say)}</span>`:""}<small>${esc(x.m||"No meaning yet")}</small></div><button data-rm="${i}">Remove</button></div>`).join(""):`<p class="soft small">No words of your own yet.</p>`;
+  for(const b of document.querySelectorAll("[data-rm]"))b.onclick=()=>{const v=vget();v.mine.splice(+b.dataset.rm,1);vset(v);renderWords()}}
+let sampleFn=null;
+$("#myAdd").onclick=async()=>{const w=$("#myW").value.trim(),m=$("#myM").value.trim();if(!w)return;const v=vget();if(allWords().some(x=>x.w.toLowerCase()===w.toLowerCase())){$("#myNote").textContent=`"${w}" is already in your list.`;return}
+  const item={w,pos:"",say:"",m,ex:""};v.mine.unshift(item);vset(v);$("#myW").value="";$("#myM").value="";$("#myNote").textContent="";renderWords();
+  if(!m&&sampleFn){$("#myNote").textContent=`Looking up "${w}"…`;
+    try{const r=await sampleFn.json(`You are filling a vocabulary card for an English speaker practising public speaking. For the word or phrase "${w}", reply with JSON only: {"pos": part of speech, "say": a simple pronunciation respelling with hyphens and the stressed syllable in capitals (like ar-TIK-yoo-layt), "meaning": a plain meaning under 18 words, "example": one natural example sentence someone could say in a talk}. If it is not a real word, reply {"error":"unknown"}.`);
+      const v2=vget(),it=v2.mine.find(x=>x.w===w);if(r&&!r.error&&it){it.pos=String(r.pos||"").slice(0,30);it.say=String(r.say||"").slice(0,60);it.m=String(r.meaning||"").slice(0,200);it.ex=String(r.example||"").slice(0,240);vset(v2);$("#myNote").textContent=`Added "${w}" with its meaning.`}
+      else $("#myNote").textContent=`I couldn't find "${w}". You can remove it and add it with your own meaning.`;renderWords()}
+    catch(e){$("#myNote").textContent="I couldn't look that word up just now. You can add the meaning yourself."}}
+  else if(!m)$("#myNote").textContent="Added. Type a meaning next time to include it in the quiz."};
 
 /* ---------- sound measures ---------- */
 const HOP=0.02;
@@ -416,6 +533,7 @@ if(window.claude&&window.claude.use){
     d.onFinal(({text})=>{if(dRec){dRec.finals.push({text,t:(performance.now()-dRec.t0)/1000});dRec.interim="";liveWords(dRec)}});
     d.onState(({state,reason})=>{if(rec&&rec===dRec&&state==="idle"&&reason!=="stopped")stopRec()});
     if(micBlocked)status("The microphone can't record sound on this page, but Start will catch your words. For pitch, volume and playback, tap \"Use a recording\".")}).catch(()=>{});
+  window.claude.use("sample").then(f=>{if(f)sampleFn=f}).catch(()=>{});
   window.claude.use("tts").then(t=>{if(!t)return;tts=t;hearShow();if(t.onLine)t.onLine(({id})=>{if(id!=null)lineOn(+id)})}).catch(()=>{})}
 function liveWords(r){const all=(r.finals.map(f=>f.text).join(" ")+" "+(r.interim||"")).trim(),n=toWords(all).length,t=(performance.now()-r.t0)/1000;
   while(r.wordTimes.length<n)r.wordTimes.push(t);$("#liveText").textContent=all.split(/\s+/).slice(-24).join(" ");$("#liveHint").hidden=true;
@@ -493,17 +611,20 @@ $("#fileIn").onchange=async e=>{const file=e.target.files[0];e.target.value="";i
 /* ---------- results ---------- */
 function finish(o){o.mode=mode;o.passage=mode==="read"?readText().replace(/\*/g,""):"";const R=analyze(o);
   if(R.error){status(R.error);return}
-  if(drill&&drill.tab===mode)R.drill={id:drill.id,name:drill.name,met:!!drill.check(R),goal:drill.goal};
+  if(drill&&drill.tab===mode){const c=drill.check(R);R.drill={id:drill.id,name:drill.name,word:drill.word,met:c==null?null:!!c,goal:drill.goal};if(drill.word&&R.text){const n=(R.text.toLowerCase().match(stemRe(drill.word))||[]).length;R.drill.count=n;if(n)logUse(drill.word,n)}}
   const h=store.get("takes",[]);R.prev=[...h].reverse().find(t=>t.mode===R.mode)||null;
   status(R.notes.join(" "));lastResult=R;render(R);
   const d=new Date();
   h.push({at:`${dayKey(d)} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`,mode:R.mode,src:R.src,dur:Math.round(R.dur),wpm:R.wpm?Math.round(R.wpm):null,fpm:+R.fillPerMin.toFixed(1),ppm:+R.pausePerMin.toFixed(1),score:R.score,
-    parts:Object.fromEntries(R.parts.map(p=>[p.k,+p.s.toFixed(2)])),drill:R.drill?R.drill.id:null,met:R.drill?R.drill.met:null});
+    parts:Object.fromEntries(R.parts.map(p=>[p.k,+p.s.toFixed(2)])),drill:R.drill?R.drill.id:null,dname:R.drill?R.drill.name:null,met:R.drill?R.drill.met:null});
   store.set("takes",h.slice(-300))}
 function render(R){$("#results").hidden=false;$("#score").textContent=R.score;
   const p=R.prev;$("#delta").textContent=p?`Last ${R.mode==="read"?"reading":"talk"}: ${p.score} (${R.score-p.score>=0?"+":""}${R.score-p.score}). Fillers a minute: ${p.fpm} then, ${R.fillPerMin.toFixed(1)} now.`:"";
   $("#scoreWord").textContent=R.score>=80?"Sounds confident":R.score>=60?"Mostly steady":"Room to grow, and that's what practice is for";
-  const gb=$("#goalBox");gb.hidden=!R.drill;if(R.drill)gb.innerHTML=`<b class="${R.drill.met?"ok":"rose"}">${R.drill.met?"Drill goal met":"Drill goal not met yet"}</b><div class="small soft">${esc(R.drill.name)}: ${esc(R.drill.goal)}</div>`;
+  const gb=$("#goalBox");gb.hidden=!R.drill;
+  if(R.drill&&R.drill.met==null){gb.innerHTML=`<b>Did you use "${esc(R.drill.word)}"?</b><div class="small soft">I couldn't hear the words in this recording, so tell me.</div><div class="row" style="margin-top:8px"><button id="wYes">Yes, I used it</button><button id="wNo">Not this time</button></div>`;
+    $("#wYes").onclick=()=>{logUse(R.drill.word,1);gb.innerHTML=`<b class="ok">Nice. "${esc(R.drill.word)}" is logged as used.</b>`};$("#wNo").onclick=()=>{gb.innerHTML=`<b class="rose">No problem. Try once more and use "${esc(R.drill.word)}" twice.</b>`}}
+  else if(R.drill)gb.innerHTML=`<b class="${R.drill.met?"ok":"rose"}">${R.drill.met?"Goal met":"Goal not met yet"}</b><div class="small soft">${esc(R.drill.name)}: ${esc(R.drill.goal)}${R.drill.word&&R.drill.count!=null?` You said it ${R.drill.count} time${R.drill.count===1?"":"s"}.`:""}</div>`;
   const good=R.parts.filter(p=>p.s>=0.75),bad=R.parts.filter(p=>p.s<0.75).sort((a,b)=>a.s-b.s),next=bad.length?DRILLS.find(d=>d.skill===bad[0].k):null;
   $("#why").innerHTML=(good.length?`<p style="margin:12px 0 0;font-weight:600">What helped</p><ul>${good.map(p=>`<li>${esc(p.txt)}</li>`).join("")}</ul>`:"")+(bad.length?`<p style="margin:12px 0 0;font-weight:600">What to work on</p><ul>${bad.map(p=>`<li>${esc(p.txt)}</li>`).join("")}</ul>`:"")+
     (next?`<button id="nextDrill" style="margin-top:10px">Practise this: ${esc(next.name)}</button>`:"");
@@ -556,6 +677,7 @@ function renderToday(){const h=store.get("takes",[]),wk=new Date();wk.setDate(wk
   $("#stStreak").textContent=streak(h);$("#stWeek").textContent=h.filter(t=>String(t.at).slice(0,10)>=wkKey).length;$("#stBest").textContent=h.length?Math.max(...h.map(t=>+t.score||0)):"–";
   const d=recommend();$("#recName").textContent=d.name;
   $("#recWhy").textContent=(h.some(t=>t.parts)?(d.skill?`Your recent takes show the most room to grow in ${d.skill.toLowerCase()}. `:"Your recent takes look strong, so keep your voice warm and clear. "):"A good first drill. ")+d.about;
+  const tw=todayWord();$("#tdWord").textContent=tw.w;$("#tdSay").textContent=tw.say||"";$("#tdMean").textContent=tw.m||"";
   const l=h[h.length-1];$("#lastBox").hidden=!l;if(l)$("#lastTxt").textContent=`${l.at}: ${l.mode==="read"?"reading":"talk"}, score ${l.score}, ${l.wpm??"n/a"} words a minute, ${l.fpm} fillers a minute.`}
 function line(svg,vals,lo,hi,band){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const n=vals.length,x=i=>16+(n<2?0.5:i/(n-1))*(W-32),y=v=>H-14-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(H-30);
   let g=band?`<rect x="0" width="${W}" y="${y(band[1])}" height="${y(band[0])-y(band[1])}" fill="#8f7aa8" opacity=".18"/>`:"";
@@ -569,7 +691,7 @@ function drawTrends(){if($("#history").hidden)return;const h=store.get("takes",[
 function renderHistory(){const h=store.get("takes",[]);$("#histEmpty").hidden=!!h.length;$("#histBody").hidden=!h.length;$("#copyBox").hidden=true;$("#copyWeekNote").textContent="";
   if(h.length){$("#pbScore").textContent=Math.max(...h.map(t=>+t.score||0));const f=h.filter(t=>t.dur>=30).map(t=>+t.fpm);$("#pbFill").textContent=f.length?Math.min(...f):"–";$("#pbCount").textContent=h.length}
   const src={live:"live",file:"recording",words:"words only"},dn=Object.fromEntries(DRILLS.map(d=>[d.id,d.name]));
-  $("#histRows").innerHTML=h.slice().reverse().map(t=>`<tr><td>${esc(t.at)}</td><td>${t.drill&&dn[t.drill]?esc(dn[t.drill])+(t.met?" (goal met)":""):(t.mode==="read"?"Reading":"Talk")} · ${esc(src[t.src]||t.src)}</td><td>${fmt(+t.dur||0)}</td><td>${t.wpm==null?"n/a":+t.wpm}</td><td>${+t.fpm}</td><td>${+t.ppm}</td><td>${+t.score}</td></tr>`).join("");
+  $("#histRows").innerHTML=h.slice().reverse().map(t=>`<tr><td>${esc(t.at)}</td><td>${t.drill&&(t.dname||dn[t.drill])?esc(t.dname||dn[t.drill])+(t.met?" (goal met)":""):(t.mode==="read"?"Reading":"Talk")} · ${esc(src[t.src]||t.src)}</td><td>${fmt(+t.dur||0)}</td><td>${t.wpm==null?"n/a":+t.wpm}</td><td>${+t.fpm}</td><td>${+t.ppm}</td><td>${+t.score}</td></tr>`).join("");
   requestAnimationFrame(drawTrends)}
 $("#copyWeek").onclick=()=>{const h=store.get("takes",[]),wk=new Date();wk.setDate(wk.getDate()-6);const k=dayKey(wk),w=h.filter(t=>String(t.at).slice(0,10)>=k),pw=w.filter(t=>t.wpm);
   const txt=`Speech coach, last 7 days: ${w.length} takes, ${streak(h)} day streak.`+(w.length?` Average score ${Math.round(mean(w.map(t=>t.score)))}, average fillers ${mean(w.map(t=>t.fpm)).toFixed(1)} a minute, average pace ${pw.length?Math.round(mean(pw.map(t=>t.wpm)))+" wpm":"n/a"}. Latest: score ${w[w.length-1].score}, ${w[w.length-1].fpm} fillers a minute.`:"");
@@ -578,7 +700,7 @@ $("#clearBtn").onclick=()=>$("#clearAsk").classList.add("show");
 $("#clearNo").onclick=()=>$("#clearAsk").classList.remove("show");
 $("#clearYes").onclick=()=>{store.set("takes",[]);$("#clearAsk").classList.remove("show");renderHistory()};
 renderToday();
-window.__speechCoach={analyze,frameFeat,countFillers,recommend,streak};
+window.__speechCoach={analyze,frameFeat,countFillers,recommend,streak,todayWord,stemRe};
 }
 </script>
 </body>
