@@ -56,13 +56,13 @@ input[type=range],input[type=checkbox]{accent-color:var(--ink)}input[type=checkb
 .g.flash{background:var(--inv);color:var(--invt);border-color:var(--inv)}.g.flash small{color:var(--invt)}
 .ctl{display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:18px}
 .dial{position:relative;width:176px;height:176px;display:grid;place-items:center}
-.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
 .ring .rbg{fill:none;stroke:var(--line);stroke-width:3}.ring .rfg{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
-.rec{width:126px;height:126px;border-radius:50%;background:var(--inv);color:var(--invt);border:0;padding:0;box-shadow:0 0 0 12px var(--deep)}
+.rec{position:relative;z-index:1;touch-action:manipulation;width:126px;height:126px;border-radius:50%;background:var(--inv);color:var(--invt);border:0;padding:0;box-shadow:0 0 0 12px var(--deep)}
 .rec.on{animation:pulse 1.6s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 20px var(--deep)}}
 @media(prefers-reduced-motion:reduce){.rec.on{animation:none}.ring .rfg{transition:none}}
-.reclabel{font-weight:700}
+.reclabel{font-weight:700;border:0;background:none;min-height:44px;padding:0 12px;touch-action:manipulation}
 .timer{font:700 34px/1 "DM Sans",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .file{position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .status{min-height:1.5em;text-align:center;color:var(--soft);font-size:14px;max-width:46ch}
@@ -211,7 +211,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
     </div>
     <div class="ctl">
       <div class="dial"><svg class="ring" viewBox="0 0 176 176" aria-hidden="true"><circle class="rbg" cx="88" cy="88" r="84"/><circle class="rfg" id="ringP" cx="88" cy="88" r="84" stroke-dasharray="527.8" stroke-dashoffset="527.8"/></svg><button class="rec" id="recBtn" aria-label="Start recording"><svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="9" width="2" height="6" rx="1"/><rect x="7" y="6" width="2" height="12" rx="1"/><rect x="11" y="3" width="2" height="18" rx="1"/><rect x="15" y="6" width="2" height="12" rx="1"/><rect x="19" y="9" width="2" height="6" rx="1"/></svg></button></div>
-      <div class="reclabel" id="recLabel">Tap to start</div>
+      <button type="button" class="reclabel" id="recLabel">Tap to start</button>
       <div class="timer" id="timer">0:00</div>
       <label class="btn file">Use a recording<input type="file" id="fileIn" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.mov,.mp4"></label>
       <div class="status" id="status" role="status"></div>
@@ -569,32 +569,39 @@ function liveWords(r){const all=(r.finals.map(f=>f.text).join(" ")+" "+(r.interi
   const f=countFillers(all,mode==="read"?readText():"").total;if(f>(r.fillSeen||0)){r.fillSeen=f;flash()}
   $("#gFillV").textContent=Math.max(r.fillSeen||0,r.heldN||0)}
 function flash(){const g=$("#gFill");g.classList.add("flash");setTimeout(()=>g.classList.remove("flash"),900);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
-$("#recBtn").onclick=()=>{if(rec){stopRec();return}
+let starting=false;
+$("#recBtn").onclick=()=>{if(starting)return;if(rec){stopRec();return}
   if(micBlocked){if(!dictReady){status("This page can't use the microphone. Tap \"Use a recording\" and pick a voice memo or video instead.");return}
     rec=dRec={kind:"dict",t0:performance.now(),finals:[],interim:"",wordTimes:[],frames:[]};
     dict.start().then(()=>{},e=>{status(e&&(e.message||e.code||e)==="not_granted"?"Speech to text wasn't allowed. You can still use a recording.":"Couldn't start listening. Try again, or use a recording.");if(rec)clearInterval(rec.tick);rec=dRec=null;setRecUI(false)});
     setRecUI(true);return}
   startMic()};
-async function startMic(){
+$("#recLabel").onclick=()=>$("#recBtn").onclick();
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const settle=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>{}),new Promise(z=>setTimeout(z,ms))]);
+async function startMic(){starting=true;try{await startMicInner()}finally{starting=false}}
+async function startMicInner(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status("This browser can't reach the microphone here. Tap \"Use a recording\" instead.");return}
   const ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{}); // made inside the tap so phones allow sound
   let stream;status("Asking for the microphone…");
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-  catch(e){ac.close();status("The microphone wasn't available here. Tap \"Use a recording\" and pick a voice memo instead.");return}
-  try{await ac.resume()}catch(e){}
+  catch(e){try{ac.close()}catch(x){}status(e&&e.name==="NotAllowedError"?"The microphone wasn't allowed. Allow it for this site in your browser settings, or tap \"Use a recording\".":"The microphone wasn't available here. Tap \"Use a recording\" and pick a voice memo instead.");return}
+  await settle(ac.resume(),800);
+  try{
   const src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=2048;src.connect(an);
   const buf=new Float32Array(an.fftSize);
   const R0=rec={kind:"mic",ac,stream,an,buf,frames:[],t0:performance.now(),finals:[],interim:"",wordTimes:[],chunks:[]};
   if(window.MediaRecorder){try{const mr=new MediaRecorder(stream);mr.ondataavailable=e=>{if(e.data&&e.data.size)R0.chunks.push(e.data)};mr.start(1000);R0.mr=mr}catch(e){}}
   R0.iv=setInterval(()=>{an.getFloatTimeDomainData(buf);const f=frameFeat(buf,ac.sampleRate);f.t=(performance.now()-R0.t0)/1000;R0.frames.push(f)},HOP*1000);
   R0.gauge=setInterval(()=>liveGauges(R0),1000);
-  if(SR){try{const r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||"en-US";
+  if(SR&&!isIOS){try{const r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||"en-US";
     r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)R0.finals.push({text:x[0].transcript,t:(performance.now()-R0.t0)/1000});else it+=x[0].transcript}R0.interim=it;liveWords(R0)};
     r.onerror=e=>{if(["not-allowed","service-not-allowed","audio-capture","language-not-supported"].includes(e.error))R0.noSR=true};
     r.onend=()=>{if(rec!==R0||R0.noSR)return;const now=performance.now();if(now-(R0.srAt||0)<1500&&++R0.srFails>3){R0.noSR=true;return}R0.srAt=now;try{r.start()}catch(e){}};
     R0.sr=r;R0.srFails=0;R0.srAt=performance.now();r.start()}catch(e){R0.noSR=true}}
   else R0.noSR=true;
-  setRecUI(true);status(R0.noSR?"Listening. Word recognition isn't available in this browser, so pace will be estimated.":"Listening… tap Stop when you finish.");drawLive()}
+  setRecUI(true);status(R0.noSR?"Listening… tap Stop when you finish. Pace is estimated from syllables in this browser.":"Listening… tap Stop when you finish.");drawLive()
+  }catch(e){const r=rec;rec=null;if(r){clearInterval(r.iv);clearInterval(r.gauge);clearInterval(r.tick);try{r.mr&&r.mr.stop()}catch(x){}}stream.getTracks().forEach(t=>t.stop());try{ac.close()}catch(x){}setRecUI(false);status("Recording couldn't start in this browser. Try again, or tap \"Use a recording\".")}}
 function liveGauges(r){const fr=r.frames;if(rec!==r||fr.length<100)return;const now=fr[fr.length-1].t,win=fr.filter(f=>f.t>now-10);
   const A=analyze({frames:win,dur:10,text:"",mode:"talk",src:"live"});
   if(!A.error&&A.wpm){const v=Math.round(A.wpm);$("#gPaceV").textContent=v;$("#gPace").classList.toggle("flash",v>185)}
