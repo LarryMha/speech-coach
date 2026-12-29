@@ -108,6 +108,12 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .qz{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:10px}
 .qz button.right{background:var(--inv);color:var(--invt);border-color:var(--inv)}.qz button.wrong{border-color:var(--warn);color:var(--warn)}
 .mine{display:grid;gap:8px;margin-top:10px}.mw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--deep);border-radius:20px;padding:10px 10px 10px 16px}.mw small{display:block;color:var(--soft)}
+.fbar{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;max-width:560px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--inv);color:var(--invt);border-radius:30px;padding:8px 18px 8px 8px;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.fbtn{width:54px;height:54px;border-radius:50%;padding:0;background:var(--invt);color:var(--inv);border:0;touch-action:manipulation}
+.fbar.on .fbtn{animation:pulse 1.6s infinite}
+.fbtxt b{display:block;font-weight:700;font-size:15px;line-height:1.25}.fbtxt span{font-size:13px;opacity:.85;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}.fbtxt span:empty{display:none}
+.fbtime{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+body.hasbar .band{padding-bottom:130px}
 .c-ink{fill:var(--ink)}.c-soft{fill:var(--soft)}.c-faint{fill:var(--faint)}.c-inv{fill:var(--invt)}.s-line{stroke:var(--line)}.s-ink{stroke:var(--ink)}.s-soft{stroke:var(--soft)}
 [hidden]{display:none!important}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft)}.stack td:empty{display:none}.gauges .g b{font-size:19px}.player{grid-template-columns:auto auto auto minmax(0,1fr)}.player .pt{display:none}}
@@ -275,8 +281,9 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
       <li>On a computer, Chrome's speech recognition sends audio to Google to turn it into words. Your takes and history stay in this browser, and recordings are not kept after you leave.</li>
     </ul>
   </details>
-  <p class="small soft" style="text-align:center;margin-top:18px">Speech coach version 4.2 · Dec 29, 2026</p>
+  <p class="small soft" style="text-align:center;margin-top:18px">Speech coach version 4.3 · Dec 29, 2026</p>
 </main>
+<div class="fbar" id="fbar" hidden><button type="button" class="fbtn" id="fbBtn" aria-label="Start recording"></button><div class="fbtxt"><b id="fbLabel">Tap to start</b><span id="fbStatus"></span></div><span class="fbtime" id="fbTime">0:00</span></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -298,7 +305,7 @@ const ICON={wave:'<svg width="46" height="46" viewBox="0 0 24 24" fill="currentC
 const HERO={today:["Speak with clarity and confidence.","Practise, listen back, and see your pace, pauses, filler words and how your voice moves. Free, and your takes stay on this device."],talk:["Talk it through.","Speak for a minute, then listen back to what stood out."],read:["Read it aloud.","Follow the marks and the pacer, then hear how you sounded."],drills:["Train one skill at a time.","Each drill has one goal, so you know when you've got it."],words:["Grow your words.","A new word each day, said aloud and used in a real talk."],history:["See how far you've come.","Your scores, fillers and pace over time."]};
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const status=t=>{$("#status").textContent=t};
+const status=t=>{$("#status").textContent=t;const f=document.getElementById("fbStatus");if(f)f.textContent=t};
 const root=document.documentElement;
 function curTheme(){return root.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}
 function themeBtn(){const d=curTheme()==="dark";$("#themeBtn").innerHTML=(d?ICON.sun:ICON.moon)+(d?"Light":"Dark");$("#themeBtn").setAttribute("aria-label",d?"Switch to light mode":"Switch to dark mode")}
@@ -322,7 +329,7 @@ function showTab(t){if(rec)return;tab=t;$("#hero").textContent=HERO[t][0];$("#he
   if(rt){if(mode!==t)$("#results").hidden=true;mode=t}else $("#results").hidden=true;
   stopPacer();stopHear();
   if(t==="read"&&$("#readBig").hidden&&readText().trim())showBig();
-  if(t==="history")renderHistory();if(t==="today")renderToday();if(t==="words")renderWords()}
+  if(t==="history")renderHistory();if(t==="today")renderToday();if(t==="words")renderWords();updateBar()}
 for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>showTab(b.dataset.tab);
 
 /* ---------- reading guide ---------- */
@@ -493,6 +500,9 @@ function analyze(o){ // o: {frames:[{t,db,f0}], dur, text, finals:[{text,t}], wo
     const fill=(val,maxLen)=>{let i=0;while(i<sp.length){if(sp[i]===val){let j=i;while(j<sp.length&&sp[j]===val)j++;if(i>0&&j<sp.length&&(j-i)*HOP<maxLen)for(let k=i;k<j;k++)sp[k]=!val;i=j}else i++}};
     fill(false,0.2);fill(true,0.08);
     for(let i=0;i<sp.length;){if(sp[i]){let j=i;while(j<sp.length&&sp[j])j++;runs.push([i,j]);i=j}else i++}
+    const clear=([a,b])=>{for(let k=a;k<b;k++)sp[k]=false};
+    while(runs.length>1&&(runs[0][1]-runs[0][0])*HOP<0.35&&(runs[1][0]-runs[0][1])*HOP>=1.5)clear(runs.shift());
+    while(runs.length>1&&(runs[runs.length-1][1]-runs[runs.length-1][0])*HOP<0.35&&(runs[runs.length-1][0]-runs[runs.length-2][1])*HOP>=1.5)clear(runs.pop());
     if(!runs.length)return{error:"I couldn't hear any speech in that take. Check the microphone or recording and try again."};
     for(let k=1;k<runs.length;k++)pauses.push({at:F[runs[k-1][1]-1].t,len:(runs[k][0]-runs[k-1][1])*HOP});
     const st=F[runs[0][0]].t,en=F[runs[runs.length-1][1]-1].t;speakT=Math.max(1,en-st);R.start=st;
@@ -586,7 +596,7 @@ const settle=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>{}),new Promise(
 const inApp=/TikTok|musical_ly|BytedanceWebview|Instagram|FBAN|FBAV|Line\/|Snapchat|Twitter/i.test(navigator.userAgent||"");
 const openTip=inApp?"You're in an app's built-in browser, which often blocks the microphone. Tap the compass icon (or the menu, then Open in Safari or your browser), then allow the microphone when asked.":"Open this page in Safari or Chrome (on iPhone, tap the compass icon or Share, then Open in Safari), then allow the microphone when asked. You can also tap \"Use a recording\".";
 if(inApp&&!micBlocked)status(openTip);
-function setStarting(on){$("#recLabel").textContent=on?"Starting…":"Tap to start";$(".dial").classList.toggle("busy",on);$("#recBtn").setAttribute("aria-label",on?"Starting the microphone":"Start recording")}
+function setStarting(on){$("#recLabel").textContent=on?"Starting…":"Tap to start";$(".dial").classList.toggle("busy",on);$("#recBtn").setAttribute("aria-label",on?"Starting the microphone":"Start recording");syncBar()}
 function micFail(msg,e){setStarting(false);status(msg+(e?` [${(e&&e.name)||String(e)}]`:"")+" "+openTip)}
 async function getStream(){const md=navigator.mediaDevices;try{return await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
   catch(e){if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))throw e;return await md.getUserMedia({audio:true})}}
@@ -608,9 +618,10 @@ async function startWithStream(stream,ac){
   try{
   const src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=2048;src.connect(an);
   const buf=new Float32Array(an.fftSize);
-  const R0=rec={kind:"mic",ac,stream,an,buf,frames:[],t0:performance.now(),finals:[],interim:"",wordTimes:[],chunks:[]};
+  const R0=rec={loud:0,kind:"mic",ac,stream,an,buf,frames:[],t0:performance.now(),finals:[],interim:"",wordTimes:[],chunks:[]};
   if(window.MediaRecorder){try{const mr=new MediaRecorder(stream);mr.ondataavailable=e=>{if(e.data&&e.data.size)R0.chunks.push(e.data)};mr.start(1000);R0.mr=mr}catch(e){}}
-  R0.iv=setInterval(()=>{an.getFloatTimeDomainData(buf);const f=frameFeat(buf,ac.sampleRate);f.t=(performance.now()-R0.t0)/1000;R0.frames.push(f)},HOP*1000);
+  R0.iv=setInterval(()=>{an.getFloatTimeDomainData(buf);const f=frameFeat(buf,ac.sampleRate);f.t=(performance.now()-R0.t0)/1000;R0.frames.push(f);
+    if(R0.wantPacer){R0.minDb=R0.minDb===undefined?f.db:Math.min(R0.minDb,f.db);if(R0.frames.length>8&&f.db>R0.minDb+18&&f.f0){if(++R0.loud>=3){R0.wantPacer=false;startPacer();status("Listening… tap Stop when you finish.")}}else R0.loud=0}},HOP*1000);
   R0.gauge=setInterval(()=>liveGauges(R0),1000);
   if(SR&&!isIOS){try{const r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||"en-US";
     r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)R0.finals.push({text:x[0].transcript,t:(performance.now()-R0.t0)/1000});else it+=x[0].transcript}R0.interim=it;liveWords(R0)};
@@ -618,7 +629,7 @@ async function startWithStream(stream,ac){
     r.onend=()=>{if(rec!==R0||R0.noSR)return;const now=performance.now();if(now-(R0.srAt||0)<1500&&++R0.srFails>3){R0.noSR=true;return}R0.srAt=now;try{r.start()}catch(e){}};
     R0.sr=r;R0.srFails=0;R0.srAt=performance.now();r.start()}catch(e){R0.noSR=true}}
   else R0.noSR=true;
-  setRecUI(true);status(R0.noSR?"Listening… tap Stop when you finish. Pace is estimated from syllables in this browser.":"Listening… tap Stop when you finish.");drawLive()
+  setRecUI(true);status(R0.wantPacer?"The pacer starts when you start reading. Tap Stop when you finish.":R0.noSR?"Listening… tap Stop when you finish. Pace is estimated from syllables in this browser.":"Listening… tap Stop when you finish.");drawLive()
   }catch(e){const r=rec;rec=null;if(r){clearInterval(r.iv);clearInterval(r.gauge);clearInterval(r.tick);try{r.mr&&r.mr.stop()}catch(x){}}stream.getTracks().forEach(t=>t.stop());try{ac.close()}catch(x){}setRecUI(false);micFail("Recording couldn't start.",e)}}
 function liveGauges(r){const fr=r.frames;if(rec!==r||fr.length<100)return;const now=fr[fr.length-1].t,win=fr.filter(f=>f.t>now-10);
   const A=analyze({frames:win,dur:10,text:"",mode:"talk",src:"live"});
@@ -630,8 +641,16 @@ function setRecUI(on){$(".dial").classList.remove("busy");const b=$("#recBtn");b
   $("#gauges").hidden=!(on&&rec&&rec.kind==="mic");
   if(on){$("#results").hidden=true;$("#liveText").textContent="";$("#liveHint").hidden=false;$("#gPaceV").textContent="–";$("#gVolV").textContent="–";$("#gFillV").textContent="0";
     if(rec.kind==="dict")status("Listening for your words… tap Stop when you finish.");
-    if(mode==="read"&&$("#pacerAuto").checked&&!$("#readBig").hidden)startPacer();
-    const r=rec,goal=ringGoal();r.tick=setInterval(()=>{const e=(performance.now()-r.t0)/1000;$("#timer").textContent=fmt(e);setRing(e/goal)},250)}}
+    if(mode==="read"&&!$("#readBig").hidden){try{const rd=$("#read"),top=rd.getBoundingClientRect().top;if(top<0||top>(window.innerHeight||800)*0.45)rd.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});$("#bigText").scrollTop=0}catch(e){}
+      if($("#pacerAuto").checked){if(rec.kind==="mic"){rec.wantPacer=true;status("The pacer starts when you start reading. Tap Stop when you finish.")}else countdown(rec)}}
+    const r=rec,goal=ringGoal();r.tick=setInterval(()=>{const e=(performance.now()-r.t0)/1000;$("#timer").textContent=fmt(e);setRing(e/goal);$("#fbTime").textContent=fmt(e)},250)}
+  syncBar()}
+function countdown(r){let n=3;const step=()=>{if(rec!==r)return;if(n===0){$("#fbLabel").textContent="Tap to stop";startPacer();return}$("#fbLabel").textContent=`Pacer in ${n}…`;n--;setTimeout(step,1000)};step()}
+function syncBar(){const b=document.getElementById("fbBtn");if(!b)return;b.innerHTML=rec?ICON.stop:ICON.wave;b.setAttribute("aria-label",rec?"Stop recording":"Start recording");$("#fbLabel").textContent=$("#recLabel").textContent;$("#fbTime").textContent=$("#timer").textContent;$("#fbar").classList.toggle("on",!!rec)}
+let dialSeen=false;
+function updateBar(){const rt=tab==="talk"||tab==="read";document.body.classList.toggle("hasbar",rt);$("#fbar").hidden=!(rt&&!dialSeen);syncBar()}
+if(window.IntersectionObserver)new IntersectionObserver(es=>{for(const e of es)dialSeen=e.isIntersecting;updateBar()},{threshold:0.6}).observe($(".dial"));
+$("#fbBtn").onclick=()=>$("#recBtn").onclick();
 function ringGoal(){if(drill&&drill.id==="warmup")return 30;if(mode==="read"&&words.length)return Math.max(20,words.length/(+speed.value)*60);return 60}
 function setRing(f){$("#ringP").setAttribute("stroke-dashoffset",(527.8*(1-Math.max(0,Math.min(1,f)))).toFixed(1))}
 async function stopRec(){const r=rec;if(!r)return;rec=null;clearInterval(r.tick);clearInterval(r.iv);clearInterval(r.gauge);setRecUI(false);stopPacer();
