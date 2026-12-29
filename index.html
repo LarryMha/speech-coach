@@ -62,10 +62,13 @@ input[type=range],input[type=checkbox]{accent-color:var(--ink)}input[type=checkb
 .rec.on{animation:pulse 1.6s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 20px var(--deep)}}
 @media(prefers-reduced-motion:reduce){.rec.on{animation:none}.ring .rfg{transition:none}}
+@keyframes spin{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+.dial.busy .ring{animation:spin 1s linear infinite}.dial.busy .rfg{stroke-dashoffset:400;transition:none}.dial.busy .rec{opacity:.75}
 .reclabel{font-weight:700;border:0;background:none;min-height:44px;padding:0 12px;touch-action:manipulation}
 .timer{font:700 34px/1 "DM Sans",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .file{position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.status{min-height:1.5em;text-align:center;color:var(--soft);font-size:14px;max-width:46ch}
+.status{min-height:1.5em;text-align:center;color:var(--ink);font-size:15px;max-width:46ch}
+.status:empty{display:none}
 .res{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.res{grid-template-columns:minmax(0,300px) minmax(0,1fr)}}
 .score{font:700 clamp(68px,15vw,104px)/.95 "DM Sans",sans-serif;letter-spacing:-.05em}
@@ -212,9 +215,9 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
     <div class="ctl">
       <div class="dial"><svg class="ring" viewBox="0 0 176 176" aria-hidden="true"><circle class="rbg" cx="88" cy="88" r="84"/><circle class="rfg" id="ringP" cx="88" cy="88" r="84" stroke-dasharray="527.8" stroke-dashoffset="527.8"/></svg><button class="rec" id="recBtn" aria-label="Start recording"><svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="9" width="2" height="6" rx="1"/><rect x="7" y="6" width="2" height="12" rx="1"/><rect x="11" y="3" width="2" height="18" rx="1"/><rect x="15" y="6" width="2" height="12" rx="1"/><rect x="19" y="9" width="2" height="6" rx="1"/></svg></button></div>
       <button type="button" class="reclabel" id="recLabel">Tap to start</button>
+      <div class="status" id="status" role="status"></div>
       <div class="timer" id="timer">0:00</div>
       <label class="btn file">Use a recording<input type="file" id="fileIn" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.mov,.mp4"></label>
-      <div class="status" id="status" role="status"></div>
     </div>
   </section>
 
@@ -272,6 +275,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
       <li>On a computer, Chrome's speech recognition sends audio to Google to turn it into words. Your takes and history stay in this browser, and recordings are not kept after you leave.</li>
     </ul>
   </details>
+  <p class="small soft" style="text-align:center;margin-top:18px">Speech coach version 4.2 · Dec 29, 2026</p>
 </main>
 <script>
 {
@@ -569,7 +573,7 @@ function liveWords(r){const all=(r.finals.map(f=>f.text).join(" ")+" "+(r.interi
   const f=countFillers(all,mode==="read"?readText():"").total;if(f>(r.fillSeen||0)){r.fillSeen=f;flash()}
   $("#gFillV").textContent=Math.max(r.fillSeen||0,r.heldN||0)}
 function flash(){const g=$("#gFill");g.classList.add("flash");setTimeout(()=>g.classList.remove("flash"),900);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
-let starting=false;
+let starting=null;
 $("#recBtn").onclick=()=>{if(starting)return;if(rec){stopRec();return}
   if(micBlocked){if(!dictReady){status("This page can't use the microphone. Tap \"Use a recording\" and pick a voice memo or video instead.");return}
     rec=dRec={kind:"dict",t0:performance.now(),finals:[],interim:"",wordTimes:[],frames:[]};
@@ -579,13 +583,27 @@ $("#recBtn").onclick=()=>{if(starting)return;if(rec){stopRec();return}
 $("#recLabel").onclick=()=>$("#recBtn").onclick();
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const settle=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>{}),new Promise(z=>setTimeout(z,ms))]);
-async function startMic(){starting=true;try{await startMicInner()}finally{starting=false}}
-async function startMicInner(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status("This browser can't reach the microphone here. Tap \"Use a recording\" instead.");return}
-  const ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{}); // made inside the tap so phones allow sound
-  let stream;status("Asking for the microphone…");
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-  catch(e){try{ac.close()}catch(x){}status(e&&e.name==="NotAllowedError"?"The microphone wasn't allowed. Allow it for this site in your browser settings, or tap \"Use a recording\".":"The microphone wasn't available here. Tap \"Use a recording\" and pick a voice memo instead.");return}
+const inApp=/TikTok|musical_ly|BytedanceWebview|Instagram|FBAN|FBAV|Line\/|Snapchat|Twitter/i.test(navigator.userAgent||"");
+const openTip=inApp?"You're in an app's built-in browser, which often blocks the microphone. Tap the compass icon (or the menu, then Open in Safari or your browser), then allow the microphone when asked.":"Open this page in Safari or Chrome (on iPhone, tap the compass icon or Share, then Open in Safari), then allow the microphone when asked. You can also tap \"Use a recording\".";
+if(inApp&&!micBlocked)status(openTip);
+function setStarting(on){$("#recLabel").textContent=on?"Starting…":"Tap to start";$(".dial").classList.toggle("busy",on);$("#recBtn").setAttribute("aria-label",on?"Starting the microphone":"Start recording")}
+function micFail(msg,e){setStarting(false);status(msg+(e?` [${(e&&e.name)||String(e)}]`:"")+" "+openTip)}
+async function getStream(){const md=navigator.mediaDevices;try{return await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))throw e;return await md.getUserMedia({audio:true})}}
+function startMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micFail("This browser can't reach the microphone.",{name:"NoMediaDevices"});return}
+  const tok={};starting=tok;setStarting(true);status("Asking for the microphone… allow it if your phone asks.");
+  let ac=null;try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{})}catch(e){} // made inside the tap so phones allow sound
+  const gum=getStream(),wait=window.__micWait||6000;
+  Promise.race([gum.then(s=>({s}),e=>({e})),new Promise(z=>setTimeout(()=>z({timeout:true}),wait))]).then(res=>{
+    if(starting!==tok)return;
+    if(!res.s)starting=null;
+    if(res.timeout){try{ac&&ac.close()}catch(x){}micFail("The microphone didn't answer.",{name:"Timeout"});
+      gum.then(st=>{st.getTracks().forEach(t=>t.stop());if(!rec&&!starting)status("The microphone is allowed now. Tap the button again to start.")},()=>{});return}
+    if(res.e){try{ac&&ac.close()}catch(x){}micFail(res.e.name==="NotAllowedError"?"The microphone wasn't allowed.":"The microphone couldn't start.",res.e);return}
+    startWithStream(res.s,ac).finally(()=>{if(starting===tok)starting=null;if(!rec)setStarting(false)})})}
+async function startWithStream(stream,ac){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){stream.getTracks().forEach(t=>t.stop());micFail("Sound couldn't start in this browser.",e);return}}
   await settle(ac.resume(),800);
   try{
   const src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=2048;src.connect(an);
@@ -601,14 +619,14 @@ async function startMicInner(){
     R0.sr=r;R0.srFails=0;R0.srAt=performance.now();r.start()}catch(e){R0.noSR=true}}
   else R0.noSR=true;
   setRecUI(true);status(R0.noSR?"Listening… tap Stop when you finish. Pace is estimated from syllables in this browser.":"Listening… tap Stop when you finish.");drawLive()
-  }catch(e){const r=rec;rec=null;if(r){clearInterval(r.iv);clearInterval(r.gauge);clearInterval(r.tick);try{r.mr&&r.mr.stop()}catch(x){}}stream.getTracks().forEach(t=>t.stop());try{ac.close()}catch(x){}setRecUI(false);status("Recording couldn't start in this browser. Try again, or tap \"Use a recording\".")}}
+  }catch(e){const r=rec;rec=null;if(r){clearInterval(r.iv);clearInterval(r.gauge);clearInterval(r.tick);try{r.mr&&r.mr.stop()}catch(x){}}stream.getTracks().forEach(t=>t.stop());try{ac.close()}catch(x){}setRecUI(false);micFail("Recording couldn't start.",e)}}
 function liveGauges(r){const fr=r.frames;if(rec!==r||fr.length<100)return;const now=fr[fr.length-1].t,win=fr.filter(f=>f.t>now-10);
   const A=analyze({frames:win,dur:10,text:"",mode:"talk",src:"live"});
   if(!A.error&&A.wpm){const v=Math.round(A.wpm);$("#gPaceV").textContent=v;$("#gPace").classList.toggle("flash",v>185)}
   const lv=Math.max(...fr.slice(-50).map(f=>f.db));$("#gVolV").textContent=lv<-45?"quiet":lv<-30?"good":"strong";$("#gVol").classList.toggle("flash",lv<-45);
   const all=analyze({frames:fr,dur:now,text:"",mode:"talk",src:"live"});if(!all.error&&(all.held||0)>(r.heldN||0)){r.heldN=all.held;flash()}
   $("#gFillV").textContent=Math.max(r.fillSeen||0,r.heldN||0)}
-function setRecUI(on){const b=$("#recBtn");b.innerHTML=on?ICON.stop:ICON.wave;b.setAttribute("aria-label",on?"Stop recording":"Start recording");$("#recLabel").textContent=on?"Tap to stop":"Tap to start";b.classList.toggle("on",on);setRing(0);$("#fileIn").disabled=on;
+function setRecUI(on){$(".dial").classList.remove("busy");const b=$("#recBtn");b.innerHTML=on?ICON.stop:ICON.wave;b.setAttribute("aria-label",on?"Stop recording":"Start recording");$("#recLabel").textContent=on?"Tap to stop":"Tap to start";b.classList.toggle("on",on);setRing(0);$("#fileIn").disabled=on;
   $("#gauges").hidden=!(on&&rec&&rec.kind==="mic");
   if(on){$("#results").hidden=true;$("#liveText").textContent="";$("#liveHint").hidden=false;$("#gPaceV").textContent="–";$("#gVolV").textContent="–";$("#gFillV").textContent="0";
     if(rec.kind==="dict")status("Listening for your words… tap Stop when you finish.");
