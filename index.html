@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Speech coach</title>
-<meta name="claude:search" content="A free speech practice coach that listens to a practice talk or a reading aloud and shows pace, pauses, filler words, how the voice rises and falls, volume and an estimated confidence score, with playback of each take and its problem moments. It has a rotating library of Bible and everyday passages to read, daily drills, a vocabulary builder with a word of the day and quiz, a reading guide with pause marks, a word-by-word pacer and a read-aloud model, plus streaks and progress charts. Clean black-and-white design with a round record dial and a waveform player, in light or dark mode, like a modern voice studio app or public speaking trainer.">
+<meta name="claude:search" content="A free speech practice coach that listens to a practice talk or a reading aloud and shows pace, pauses, filler words, how the voice rises and falls, volume and an estimated confidence score, with playback of each take and its problem moments. It has negotiation practice with a partner who answers back, a rotating library of Bible and everyday passages to read, daily drills, a vocabulary builder with a word of the day and quiz, a reading guide with pause marks, a word-by-word pacer and a read-aloud model, plus streaks and progress charts. Clean black-and-white design with a round record dial and a waveform player, in light or dark mode, like a modern voice studio app or public speaking trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
@@ -118,6 +118,15 @@ body.hasbar .band{padding-bottom:130px}
 .ptitle{font:700 20px/1.2 "DM Sans",sans-serif;letter-spacing:-.02em}
 .big.cold{filter:blur(9px);user-select:none;-webkit-user-select:none}
 .coldnote{text-align:center;font-weight:700;margin:4px 0 0}
+.scenlist{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.scen{flex-direction:column;align-items:flex-start;text-align:left;border-radius:22px;padding:14px 16px;min-height:0;gap:4px}.scen span{color:var(--soft);font-size:14px}
+.chat{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding:4px 2px;margin:12px 0}
+.msg{max-width:86%;padding:10px 14px;border-radius:20px;background:var(--deep);border:1px solid var(--line);line-height:1.45}
+.msg small{display:block;color:var(--soft);font-size:12px;margin-bottom:2px}.msg.you{align-self:flex-end;background:var(--inv);color:var(--invt);border-color:var(--inv)}.msg.you small,.msg.you .read{color:var(--invt);opacity:.75}
+.msg .read{display:block;font-size:13px;margin-top:4px}.msg.typing{opacity:.6}
+.lvl{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--soft);white-space:nowrap}
+.negopts{margin-top:6px}.negopts button{min-height:34px;font-size:13px}
+.tlist li{margin-bottom:12px}.tlist q{font-style:italic}
 .c-ink{fill:var(--ink)}.c-soft{fill:var(--soft)}.c-faint{fill:var(--faint)}.c-inv{fill:var(--invt)}.s-line{stroke:var(--line)}.s-ink{stroke:var(--ink)}.s-soft{stroke:var(--soft)}
 [hidden]{display:none!important}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft)}.stack td:empty{display:none}.gauges .g b{font-size:19px}.player{grid-template-columns:auto auto auto minmax(0,1fr)}.player .pt{display:none}}
@@ -134,6 +143,7 @@ body.hasbar .band{padding-bottom:130px}
     <button role="tab" aria-selected="false" data-tab="read">Read aloud</button>
     <button role="tab" aria-selected="false" data-tab="drills">Drills</button>
     <button role="tab" aria-selected="false" data-tab="words">Words</button>
+    <button role="tab" aria-selected="false" data-tab="negotiate">Negotiate</button>
     <button role="tab" aria-selected="false" data-tab="history">Progress</button>
   </div>
 
@@ -264,6 +274,41 @@ body.hasbar .band{padding-bottom:130px}
     <div class="row" style="margin-top:14px"><button id="againBtn" class="pri">Try again</button><button id="copyTake">Copy this result</button><span class="small soft" id="copyNote"></span></div>
   </section>
 
+  <section id="negotiate" class="card" hidden>
+    <div id="negSetup">
+      <h2>Pick a situation</h2>
+      <p class="soft small">You talk with the other side, one message at a time, for up to 10 rounds. Afterwards you get a score, notes on each of your lines, and what the other side really wanted.</p>
+      <div class="scenlist" id="negScen"></div>
+      <p class="small soft" id="negMode" style="margin-top:12px"></p>
+      <div id="negProg" hidden><h2 style="margin-top:16px">Your negotiation progress</h2>
+        <div class="stats"><div class="stat"><b id="negBest">–</b><small>best score</small></div></div>
+        <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>When</th><th>Situation</th><th>Result</th><th>Your points</th><th>Score</th></tr></thead><tbody id="negProgRows"></tbody></table></div>
+        <p class="small soft" style="margin:12px 0 4px">Tactics you used in your last rounds:</p><ul class="small" id="negUse"></ul></div>
+      <details><summary>The tactics, and the research behind them</summary><ul class="small tlist" id="negTac"></ul></details>
+    </div>
+    <div id="negRun" hidden>
+      <div class="banner" id="negBrief" style="margin-top:0"></div>
+      <details><summary>How your points work</summary><ul class="small soft" id="negPts"></ul></details>
+      <div class="chat" id="negChat" aria-live="polite"></div>
+      <textarea id="negIn" rows="2" placeholder="Type or dictate what you'd say" aria-label="What you say"></textarea>
+      <div class="small soft" id="negPrev" style="margin:6px 0 10px"></div>
+      <div class="row"><button class="pri" id="negSend">Say it</button><button id="negMic">Speak</button><button id="negAccept">Accept their offer</button><button id="negEnd">End without a deal</button></div>
+      <p class="small soft" style="margin-top:8px"><span id="negHint"></span> Round <b id="negRound">1</b> of 10.</p>
+    </div>
+    <div id="negRes" hidden aria-live="polite">
+      <p class="soft small" style="margin:0">Negotiation score</p>
+      <div class="score" id="negScore">0</div><p class="delta" id="negDelta"></p>
+      <p id="negOutcome"></p><div id="negNotes" class="small"></div>
+      <ul class="small" id="negParts"></ul>
+      <p class="soft small">The score is worked out the same way every time: 35 points for how good your deal was compared with the best possible, 15 for value created for both sides, and 50 for research-backed tactics you used.</p>
+      <h2 style="margin-top:16px">Your lines</h2><ul class="small tlist" id="negLines"></ul>
+      <h2>Try next time</h2><ul class="small" id="negMissed"></ul>
+      <h2>What the other side wanted</h2><p class="small" id="negThem"></p>
+      <button id="negCoach" hidden>Ask Claude for better wording</button><ul class="small tlist" id="negCoachOut" style="margin-top:10px"></ul>
+      <div class="row" style="margin-top:14px"><button class="pri" id="negAgain">Try this one again</button><button id="negOther">Pick another situation</button></div>
+    </div>
+  </section>
+
   <section id="history" class="card" hidden>
     <h2>Your progress</h2>
     <div id="histEmpty" class="soft">No takes yet. Record your first one and it will show up here.</div>
@@ -292,10 +337,11 @@ body.hasbar .band{padding-bottom:130px}
       <li>Filler words need speech recognition, which often leaves out "um" and "uh", so that count may be low. The app also listens for held "uhhh" sounds and counts those as an estimate.</li>
       <li>Some browsers, notably on iPhone, limit speech recognition. Pace is then estimated from syllables.</li>
       <li>If Start can't reach your microphone here, record with your phone's voice recorder or camera and tap "Use a recording". On iPhone, save a Voice Memo to Files first, or choose Take Video.</li>
+      <li>In Negotiate, the other side's offers, limits and the score follow the same fixed rules on every copy of the app, so your rounds compare. On the Claude page, Claude writes what the other side says; elsewhere the wording is built in. Your negotiation history stays on this device.</li>
       <li>On a computer, Chrome's speech recognition sends audio to Google to turn it into words. Your takes and history stay in this browser, and recordings are not kept after you leave.</li>
     </ul>
   </details>
-  <p class="small soft" style="text-align:center;margin-top:18px">Speech coach version 4.4 · Dec 29, 2026</p>
+  <p class="small soft" style="text-align:center;margin-top:18px">Speech coach version 4.5 · Dec 31, 2026</p>
 </main>
 <div class="fbar" id="fbar" hidden><button type="button" class="fbtn" id="fbBtn" aria-label="Start recording"></button><div class="fbtxt"><b id="fbLabel">Tap to start</b><span id="fbStatus"></span></div><span class="fbtime" id="fbTime">0:00</span></div>
 <script>
@@ -318,7 +364,7 @@ const DRILLS=[
 const KEY="speechCoach.v1";
 const store={get(k,d){try{const v=localStorage.getItem(KEY+"."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(KEY+"."+k,JSON.stringify(v))}catch(e){}}};
 const ICON={wave:'<svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="9" width="2" height="6" rx="1"/><rect x="7" y="6" width="2" height="12" rx="1"/><rect x="11" y="3" width="2" height="18" rx="1"/><rect x="15" y="6" width="2" height="12" rx="1"/><rect x="19" y="9" width="2" height="6" rx="1"/></svg>',stop:'<svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>',play:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',pause:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',moon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',sun:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'};
-const HERO={today:["Speak with clarity and confidence.","Practise, listen back, and see your pace, pauses, filler words and how your voice moves. Free, and your takes stay on this device."],talk:["Talk it through.","Speak for a minute, then listen back to what stood out."],read:["Read it aloud.","Follow the marks and the pacer, then hear how you sounded."],drills:["Train one skill at a time.","Each drill has one goal, so you know when you've got it."],words:["Grow your words.","A new word each day, said aloud and used in a real talk."],history:["See how far you've come.","Your scores, fillers and pace over time."]};
+const HERO={today:["Speak with clarity and confidence.","Practise, listen back, and see your pace, pauses, filler words and how your voice moves. Free, and your takes stay on this device."],talk:["Talk it through.","Speak for a minute, then listen back to what stood out."],read:["Read it aloud.","Follow the marks and the pacer, then hear how you sounded."],drills:["Train one skill at a time.","Each drill has one goal, so you know when you've got it."],words:["Grow your words.","A new word each day, said aloud and used in a real talk."],negotiate:["Negotiate with a plan.","Practise a real back-and-forth using tactics that research supports, then see what worked and what to try next."],history:["See how far you've come.","Your scores, fillers and pace over time."]};
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const status=t=>{$("#status").textContent=t;const f=document.getElementById("fbStatus");if(f)f.textContent=t};
@@ -331,6 +377,7 @@ function applyTheme(t){if(t)root.dataset.theme=t;themeBtn();if(typeof drawChart=
   try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",themeBtn)}catch(e){}}
 $("#themeBtn").onclick=()=>{const t=curTheme()==="dark"?"light":"dark";store.set("theme",t);applyTheme(t)};
 let tab="today",mode="talk",drill=null,readSrc=null,ti=Math.floor(Math.random()*TOPICS.length);
+let NS=null,negBusy=false,negListen=null,negSR=null;
 let rec=null,lastResult=null,dict=null,dictReady=false,dRec=null,tts=null,audioURL=null,pacer=null,speaking=false;
 let words=[],sentences=[];
 const passage=$("#passage");{const sv=store.get("passage","");passage.value=(sv&&!sv.startsWith(OLD_PSALM_START))?sv:""}
@@ -340,12 +387,12 @@ $("#newTopic").onclick=()=>{ti=(ti+1)%TOPICS.length;$("#topic").textContent=TOPI
 
 /* ---------- tabs ---------- */
 function showTab(t){if(rec)return;tab=t;$("#hero").textContent=HERO[t][0];$("#heroSub").textContent=HERO[t][1];for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",b.dataset.tab===t);
-  for(const id of ["today","talk","read","drills","words","history"])$("#"+id).hidden=id!==t;
+  for(const id of ["today","talk","read","drills","words","negotiate","history"])$("#"+id).hidden=id!==t;
   const rt=t==="talk"||t==="read";$("#stage").hidden=!rt;$("#drillBanner").hidden=!(rt&&drill);
   if(rt){if(mode!==t)$("#results").hidden=true;mode=t}else $("#results").hidden=true;
   stopPacer();stopHear();
   if(t==="read"){if(!readSrc&&libS.src==="lib"&&libS.read[libS.cur])pickNext(false);if(readSrc||libS.src==="lib"||passage.value.trim())showBig();else{$("#readEdit").hidden=false;$("#readBig").hidden=true}}
-  if(t==="history")renderHistory();if(t==="today")renderToday();if(t==="words")renderWords();updateBar()}
+  if(t==="history")renderHistory();if(t==="today")renderToday();if(t==="words")renderWords();if(t==="negotiate")renderNeg();updateBar()}
 for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>showTab(b.dataset.tab);
 
 /* ---------- reading guide ---------- */
@@ -613,9 +660,9 @@ const micBlocked=(()=>{try{const fp=document.permissionsPolicy||document.feature
 if(micBlocked)status("This page can't use the microphone directly. Tap \"Use a recording\" to pick a voice memo or video.");
 if(window.claude&&window.claude.use){
   window.claude.use("dictation").then(d=>{if(!d)return;dict=d;dictReady=true;
-    d.onPartial(({text})=>{if(dRec){dRec.interim=text;liveWords(dRec)}});
-    d.onFinal(({text})=>{if(dRec){dRec.finals.push({text,t:(performance.now()-dRec.t0)/1000});dRec.interim="";liveWords(dRec)}});
-    d.onState(({state,reason})=>{if(rec&&rec===dRec&&state==="idle"&&reason!=="stopped")stopRec()});
+    d.onPartial(({text})=>{if(negListen){negListen(text,false);return}if(dRec){dRec.interim=text;liveWords(dRec)}});
+    d.onFinal(({text})=>{if(negListen){negListen(text,true);return}if(dRec){dRec.finals.push({text,t:(performance.now()-dRec.t0)/1000});dRec.interim="";liveWords(dRec)}});
+    d.onState(({state,reason})=>{if(negListen&&state==="idle"){negListen=null;$("#negMic").textContent="Speak";return}if(rec&&rec===dRec&&state==="idle"&&reason!=="stopped")stopRec()});
     if(micBlocked)status("The microphone can't record sound on this page, but Start will catch your words. For pitch, volume and playback, tap \"Use a recording\".")}).catch(()=>{});
   window.claude.use("sample").then(f=>{if(f)sampleFn=f}).catch(()=>{});
   window.claude.use("tts").then(t=>{if(!t)return;tts=t;hearShow();if(t.onLine)t.onLine(({id})=>{if(id!=null)lineOn(+id)})}).catch(()=>{})}
@@ -823,6 +870,309 @@ $("#clearBtn").onclick=()=>$("#clearAsk").classList.add("show");
 $("#clearNo").onclick=()=>$("#clearAsk").classList.remove("show");
 $("#clearYes").onclick=()=>{store.set("takes",[]);$("#clearAsk").classList.remove("show");renderHistory()};
 $("#recBtn").innerHTML=ICON.wave;pUI();renderToday();
+/* ---------- negotiation practice ---------- */
+const NEG_TACTICS=[
+ {k:"first",name:"Make the first offer",lvl:"Strong evidence",pts:6,
+  how:"Put a number on the table before they do. The first offer pulls the final deal toward it.",
+  src:"Galinsky and Mussweiler, 2001, Journal of Personality and Social Psychology: whoever made the first offer, buyer or seller, got the better deal, and first offers predicted the final price."},
+ {k:"anchor",name:"Open ambitiously, but not absurdly",lvl:"Strong evidence, with a limit",pts:6,
+  how:"Open well beyond your target but close to what you could defend. An extreme offer can end the talk.",
+  src:"Same 2001 study, plus Maaravi, Pazy and Ganzach, 2014, Judgment and Decision Making: extreme openers won single deals but caused about three times as many walk-outs (14% against 5%) and made people less willing to deal again."},
+ {k:"ask",name:"Ask about their interests",lvl:"Strong evidence",pts:10,
+  how:"Ask what matters most to them and why, and share your own priorities. Asking earns full points; only sharing earns half.",
+  src:"Thompson, 1991, Journal of Experimental Social Psychology: asking about or sharing interests led to deals better for both sides, even when only one side did it, and the sharer lost nothing."},
+ {k:"package",name:"Put the issues together",lvl:"Good evidence",pts:6,
+  how:"Name the price and the other terms in one offer, rather than settling price first.",
+  src:"Weingart and Brett, 1993, Journal of Applied Psychology: groups that discussed the issues together, not one at a time, reached better outcomes and more agreements, and learned more about each other's priorities."},
+ {k:"trade",name:"Trade, don't just give",lvl:"Good evidence",pts:8,
+  how:"Give on what matters less to you in return for what matters more: \"If you can do this, I can do that.\"",
+  src:"Trading across issues is how the better-for-both deals in Thompson (1991) and Weingart and Brett (1993) were reached."},
+ {k:"meso",name:"Offer two or three equal packages",lvl:"Good evidence",pts:6,
+  how:"Offer two or three packages that are equally good for you. Their choice shows you what they value.",
+  src:"Leonardelli, Gu, McRuer, Medvec and Galinsky, 2019, Organizational Behavior and Human Decision Processes: in six experiments, several equal offers at once gave the offerer a better deal, more value for both sides and a more cooperative mood."},
+ {k:"precise",name:"Use precise numbers",lvl:"Moderate evidence",pts:4,
+  how:"Say 10,375 rather than 10,000. A precise number sounds like you did your homework.",
+  src:"Mason, Lee, Wiley and Ames, 2013, Journal of Experimental Social Psychology: precise first offers drew smaller counteroffers. Tested in role-play scenarios, not real deals."},
+ {k:"batna",name:"Know and use your alternative",lvl:"Good evidence",pts:4,
+  how:"Know what you'll do if there's no deal. Mention a real alternative calmly when it helps; never bluff.",
+  src:"Galinsky and Mussweiler, 2001: thinking about your alternative and your own target cancelled the pull of the other side's first offer. Pinkley, Neale and Bennett, 1994, studied how alternatives shape deals."}];
+const NEG_GUIDE=[
+ {name:"See it from their side",lvl:"Strong evidence",txt:"Think through what they want and why. In Galinsky, Maddux, Gilin and White, 2008, Psychological Science, people who did this reached more deals and more value than people who only tried to feel for the other side."},
+ {name:"Set a specific, high goal",lvl:"Strong evidence, with a cost",txt:"A meta-analysis by Zetik and Stuhlmacher, 2002, found specific, challenging goals gave higher profits. Later work (Tasa, Celani and Bell, 2013) found they also led to more walk-outs."},
+ {name:"Pause before you answer",lvl:"Moderate evidence",txt:"In Curhan and colleagues, 2022, Journal of Applied Psychology, pauses of 3 seconds or more led to more value for both sides. It worked by helping people think, not by pressuring the other side."},
+ {name:"Mirroring (repeating their last words)",lvl:"Popular, not proven",txt:"Popular from hostage-negotiation books. The study usually quoted (Maddux, Mullen and Galinsky, 2008) had people copy body language, like leaning back, not words. Repeating words hasn't been tested in negotiations as far as I could find. The app notes it, but it earns no points."},
+ {name:"Labelling (\"It sounds like…\")",lvl:"Popular, not proven",txt:"Also from practitioner books, not controlled studies that I could find. It may help the mood; the app notes it, but it earns no points."}];
+const NEG_SCEN=[
+ {id:"truck",title:"Buying a used pickup truck",role:"the seller",line:"You're the buyer. Price matters most to you.",
+  brief:"You're buying a used pickup from a private seller who listed it at $12,900. Price matters most to you. You'd like new tyres fitted, since the current ones are worn, and a quick handover would help.",
+  alt:"A dealer has a similar truck for $12,000, with worn tyres, available now.",
+  them:"You are selling your used pickup, listed at $12,900. You need to keep driving it until your new vehicle arrives in three weeks, so a late handover matters most to you. Fitting new tyres would cost you a little, but it isn't a big deal.",
+  open:"Hi, thanks for coming to see the truck. It's in good shape. What would you like to know?",
+  ask:"I'm asking",reveal:["Honestly, timing matters most to me. I need to keep driving it until my new vehicle arrives in three weeks.","The tyres aren't a big deal for me. I can get a set at a fair price through a friend."],
+  issues:[{k:"price",label:"Price",type:"num",lo:9000,hi:13000,step:100,youHigh:false,you:60,them:50,fmt:v=>"$"+v.toLocaleString("en-US")},
+   {k:"tyres",label:"Tyres",type:"opt",opts:[
+    {v:"new",label:"new tyres fitted",say:"I'll fit new tyres",you:25,them:0,kw:["new tyres","new tires","new tyre","new tire","tyres fitted","tires fitted","fit new","replace the tyres","replace the tires","with tyres","with tires"]},
+    {v:"asis",label:"tyres as they are",say:"the tyres stay as they are",you:0,them:10,kw:["as is","as they are","no new tyres","no new tires","without new tyres","without new tires","without tyres","without tires","old tyres","old tires","current tyres","current tires","keep the tyres","forget the tyres","forget the tires"]}]},
+   {k:"hand",label:"Handover",type:"opt",opts:[
+    {v:"now",label:"handover this week",say:"you take it this week",you:15,them:0,kw:["this week","right away","today","tomorrow","immediately","straight away","right now"]},
+    {v:"next",label:"handover next week",say:"you take it next week",you:8,them:15,kw:["next week","in a week","one week","1 week","two weeks","2 weeks","in two weeks"]},
+    {v:"three",label:"handover in three weeks",say:"you take it in three weeks, when my new one arrives",you:0,them:40,kw:["three weeks","3 weeks","when your new","when you get your new","wait for it","in a month","until your new","later handover","keep it until","keep driving it"]}]}],
+  opener:{price:12900,tyres:"asis",hand:"three"},res:58},
+ {id:"brand",title:"Pricing a branding project",role:"the client",line:"You're the consultant. The fee matters most to you.",
+  brief:"A new client wants a brand identity: logo, colours and a short brand guide. The fee matters most to you, then getting a deposit up front. A longer timeline would make your month easier.",
+  alt:"Another client has offered a smaller project: $5,000, 30% up front, over 8 weeks.",
+  them:"You run a growing business and want a brand identity before your launch in four weeks, so a fast timeline matters most to you. You'd rather not pay a deposit, but it matters less. You have a budget, but you'd stretch it to make the launch.",
+  open:"Thanks for meeting with me. We're launching soon and need a proper brand. Where do you want to start?",
+  ask:"Our budget is",reveal:["The launch is in four weeks, so getting it done fast matters most to us.","A deposit isn't a deal-breaker. Cash flow is just a little tight this month."],
+  issues:[{k:"fee",label:"Fee",type:"num",lo:4000,hi:9000,step:250,youHigh:true,you:55,them:45,fmt:v=>"$"+v.toLocaleString("en-US")},
+   {k:"dep",label:"Deposit",type:"opt",opts:[
+    {v:"50",label:"50% deposit",say:"50% up front",you:30,them:0,kw:["50%","50 percent","fifty percent","half up front","half upfront","half now","half in advance"]},
+    {v:"30",label:"30% deposit",say:"30% up front",you:15,them:5,kw:["30%","30 percent","thirty percent","a third up front","a third upfront","third in advance"]},
+    {v:"0",label:"no deposit",say:"no deposit, paid at the end",you:0,them:10,kw:["no deposit","nothing up front","nothing upfront","pay on completion","pay at the end","paid at the end","0%","zero deposit","without a deposit"]}]},
+   {k:"time",label:"Timeline",type:"opt",opts:[
+    {v:"4",label:"done in 4 weeks",say:"done in four weeks, before the launch",you:0,them:45,kw:["4 weeks","four weeks","a month","one month","by the launch","before the launch","before your launch","by your launch"]},
+    {v:"6",label:"done in 6 weeks",say:"done in six weeks",you:8,them:20,kw:["6 weeks","six weeks"]},
+    {v:"8",label:"done in 8 weeks",say:"done in eight weeks",you:15,them:0,kw:["8 weeks","eight weeks","two months","2 months"]}]}],
+  opener:{fee:4500,dep:"0",time:"4"},res:50},
+ {id:"harvest",title:"Selling your harvest to a wholesaler",role:"the wholesale buyer",line:"You're the seller. Price and being paid on time matter most.",
+  brief:"You're selling this season's harvest to a wholesale buyer. The price per tonne matters most to you, then being paid on delivery. You'd rather they collected, since transport costs you.",
+  alt:"A local trader pays $300 a tonne, but only after 30 days, and you deliver.",
+  them:"You buy produce wholesale. You have no trucks free this month, so having the seller deliver matters most to you. Paying later helps your cash flow a little, but it matters less.",
+  open:"Good to meet you. I hear you've got a good harvest this year. What are you looking for?",
+  ask:"I'd pay",reveal:["Our trucks are all booked this month, so delivery to our depot matters most to me.","Paying later helps us a bit, but it's not the main thing."],
+  issues:[{k:"price",label:"Price per tonne",type:"num",lo:280,hi:360,step:5,youHigh:true,you:50,them:50,fmt:v=>"$"+v+" a tonne"},
+   {k:"pay",label:"Payment",type:"opt",opts:[
+    {v:"now",label:"paid on delivery",say:"I pay on delivery",you:35,them:0,kw:["on delivery","cash","pay when","paid when","upfront","up front","immediately","same day","pay straight away"]},
+    {v:"30",label:"paid in 30 days",say:"I pay within 30 days",you:15,them:8,kw:["30 days","thirty days","a month","one month"]},
+    {v:"60",label:"paid in 60 days",say:"I pay within 60 days",you:0,them:15,kw:["60 days","sixty days","two months","2 months"]}]},
+   {k:"move",label:"Transport",type:"opt",opts:[
+    {v:"you",label:"you deliver",say:"you deliver to our depot",you:0,them:35,kw:["i deliver","i'll deliver","we deliver","we'll deliver","i can deliver","we can deliver","deliver it","bring it to","to your depot"]},
+    {v:"them",label:"they collect",say:"we collect from your farm",you:15,them:0,kw:["you collect","collect it","pick it up","you pick","your trucks","from the farm","from my farm","come and get"]}]}],
+  opener:{price:290,pay:"60",move:"you"},res:45},
+ {id:"lease",title:"Renewing an office lease",role:"the landlord",line:"You're the tenant. Rent matters most to you.",
+  brief:"Your office lease is up for renewal. The monthly rent matters most to you, then getting the office repainted, which it badly needs. You'd like a short lease to stay flexible.",
+  alt:"Another office nearby costs $1,900 a month on a 1-year lease, and you'd repaint it yourself.",
+  them:"You own the building. You want a long lease, since finding new tenants is costly, so lease length matters most to you. Repainting would cost you something, but it matters less.",
+  open:"Good to see you. Your lease is coming up. How have things been in the office?",
+  ask:"For the renewal I'm looking at",reveal:["What I want most is a long lease. Finding new tenants costs me a lot.","The painting isn't a big issue for me. I have a painter I use."],
+  issues:[{k:"rent",label:"Monthly rent",type:"num",lo:1500,hi:2100,step:25,youHigh:false,you:55,them:45,fmt:v=>"$"+v.toLocaleString("en-US")+" a month"},
+   {k:"len",label:"Lease length",type:"opt",opts:[
+    {v:"1",label:"1-year lease",say:"a 1-year lease",you:15,them:0,kw:["1 year","one year","12 months","a year"]},
+    {v:"2",label:"2-year lease",say:"a 2-year lease",you:8,them:20,kw:["2 years","two years","24 months","2-year","two-year"]},
+    {v:"3",label:"3-year lease",say:"a 3-year lease",you:0,them:45,kw:["3 years","three years","36 months","3-year","three-year"]}]},
+   {k:"paint",label:"Repainting",type:"opt",opts:[
+    {v:"ll",label:"landlord repaints",say:"I repaint before the new term",you:30,them:0,kw:["you repaint","you paint","you'll repaint","you cover the paint","repaint before","landlord repaints","freshly painted","repainted","paint it for","you handle the paint"]},
+    {v:"me",label:"you repaint",say:"you handle the repainting",you:0,them:10,kw:["i repaint","i'll repaint","i'll paint","we repaint","we'll paint","we'll repaint","i can paint","i'll cover the paint","i'll handle the paint","we'll handle the paint"]}]}],
+  opener:{rent:2050,len:"3",paint:"me"},res:50}];
+const NEG_R=10;
+const negNum=sc=>sc.issues[0];
+const negU=(sc,p,who)=>{let u=0;for(const is of sc.issues){const v=p[is.k];if(v==null)continue;
+  if(is.type==="num"){let f=(Math.min(is.hi,Math.max(is.lo,v))-is.lo)/(is.hi-is.lo);const good=who==="you"?is.youHigh:!is.youHigh;u+=is[who]*(good?f:1-f)}
+  else{const o=is.opts.find(o=>o.v===v);if(o)u+=o[who]}}return Math.round(u*10)/10};
+function negAll(sc){const [n,...os]=sc.issues;let out=[];for(let v=n.lo;v<=n.hi+1e-9;v+=n.step)out.push({[n.k]:Math.round(v)});
+  for(const is of os){const nx=[];for(const p of out)for(const o of is.opts)nx.push({...p,[is.k]:o.v});out=nx}return out}
+function negMeta(sc){if(sc._m)return sc._m;const all=negAll(sc),feas=all.filter(p=>negU(sc,p,"them")>=sc.res);
+  let best=feas[0],jb=feas[0];for(const p of feas){if(negU(sc,p,"you")>negU(sc,best,"you"))best=p;if(negU(sc,p,"you")+negU(sc,p,"them")>negU(sc,jb,"you")+negU(sc,jb,"them"))jb=p}
+  const altP=negAltPkg(sc);return sc._m={all,best,maxF:negU(sc,best,"you"),maxJ:negU(sc,jb,"you")+negU(sc,jb,"them"),batna:altP?negU(sc,altP,"you"):30}}
+function negAltPkg(sc){return {truck:{price:12000,tyres:"asis",hand:"now"},brand:{fee:5000,dep:"30",time:"8"},harvest:{price:300,pay:"30",move:"you"},lease:{rent:1900,len:"1",paint:"me"}}[sc.id]}
+const negSayP=(sc,p)=>{const n=negNum(sc);return [n.fmt(p[n.k]),...sc.issues.slice(1).map(is=>(is.opts.find(o=>o.v===p[is.k])||{}).say).filter(Boolean)].join(", ")};
+const negLabelP=(sc,p)=>{const n=negNum(sc);return [p[n.k]!=null?n.fmt(p[n.k]):null,...sc.issues.slice(1).map(is=>(is.opts.find(o=>o.v===p[is.k])||{}).label)].filter(Boolean).join(" · ")};
+/* reading what was said */
+function negNums(text){const out=[];const re=/(\$\s*)?(\d{1,3}(?:[, ]\d{3})+|\d+(?:\.\d+)?)\s*(k\b|thousand|grand)?(\s*(%|percent|weeks?|days?|years?|months?))?/gi;let m;
+  while(m=re.exec(text)){if(m[4])continue;let v=parseFloat(m[2].replace(/[, ]/g,""));if(m[3])v*=1000;out.push({v:Math.round(v),i:m.index})}return out}
+function negOptsIn(is,t){let best=null,bl=0;for(const o of is.opts)for(const k of o.kw){if(k.length>bl&&new RegExp("(^|[^a-z0-9])"+k.replace(/[.*+?^${}()|[\]\\%]/g,"\\$&")+"($|[^a-z0-9])").test(t)){best=o.v;bl=k.length}}return best}
+function negParse(sc,text){const t=text.toLowerCase().replace(/[’‘]/g,"'"),n=negNum(sc);
+  const segs=t.split(/\bor\b|\balternatively\b|\boption (?:two|2|b)\b/);
+  const inRange=v=>v>=n.lo*0.5&&v<=n.hi*1.6;const whole={};
+  for(const is of sc.issues.slice(1)){const v=negOptsIn(is,t);if(v)whole[is.k]=v}
+  const pk=[];for(const s of segs){const p={};const nums=negNums(s).map(x=>x.v).filter(inRange);if(nums.length)p[n.k]=nums[nums.length-1];
+    for(const is of sc.issues.slice(1)){const v=negOptsIn(is,s);if(v)p[is.k]=v}
+    if(Object.keys(p).length)pk.push(p)}
+  if(pk.length>1&&pk.filter(p=>p[n.k]!=null).length<2&&pk.length===2&&!pk.every(p=>Object.keys(p).length>1)){const m={};for(const p of pk)Object.assign(m,p);return [m]}
+  if(!pk.length&&Object.keys(whole).length)pk.push(whole);return pk}
+const NEG_RX={
+ askI:/\b(important|matters?|priorit|need|why|concern|worr|flexib|prefer|care about|ideal|looking for|goal|timeline|timing|deadline|what else|other than (the )?price|besides|apart from|what would help|what would make|biggest)\b/,
+ strongI:/\b(important|matters?|priorit|why|concern|worr|flexib|prefer|care about|ideal|timeline|timing|deadline|what else|besides|apart from|other than)/,
+ askQ:/\?|^(what|why|how|which|could you|can you|would you|is there|are there|tell me)\b/,
+ askPrice:/\b(how much|your price|asking|what do you want|what('s| is) your (best |budget|number|offer)|budget|what are you (looking|thinking)|what figure|what number)\b/,
+ share:/\b(for me|my (main |biggest )?priority|matters (most )?to me|what i (really )?need|i care (more|most)|important (to|for) me|my concern|i'?m worried about)\b/,
+ trade:/\bif (you|we)\b[^.?!]{2,90}\b(i|we)('ll| will| can| could| would)\b|\b(i|we) (can|could|would|will|'ll)\b[^.?!]{2,70}\bif (you|we)\b|\b(in exchange|in return|provided that|as long as|on condition)\b/,
+ batna:/\b(another (seller|buyer|supplier|truck|vehicle|offer|client|landlord|office|place|option|quote|trader|dealer|project)|other (offers?|options?|buyers?|sellers?|suppliers?|clients?|places?|quotes?|offices?|traders?|dealers?|projects?)|alternative|elsewhere|somewhere else|walk away|quote from|i('ve| have) (been )?offered|someone else|a dealer)\b/,
+ label:/\b(it (sounds|seems|looks) like|sounds like you|seems like you|i (hear|understand) (that|you|why))\b/,
+ hedge:/\b(just|maybe|kind of|sort of|i guess|perhaps|hopefully|if that's okay|if that's ok|sorry)\b/g,
+ accept:/(^|[.!,]\s*)(ok(ay)?|yes|fine|alright|all right|great)?[ ,!]*(deal|agreed|done)\s*[.!]*$|\b(i accept|accept (your|that|the) offer|you('ve| have) (got )?a deal|it'?s a deal|let'?s do it|i'?ll take it|that works for me|we have a deal|sounds good,? (deal|let's do it))\b/,
+ walk:/\b(i'?ll walk away|i'?m walking away|no deal|i'?ll pass|let'?s leave it|i'?ll go elsewhere|forget it)\b/};
+function negTags(sc,S,text,offers){const t=text.toLowerCase().replace(/[’‘]/g,"'").trim(),tg={};
+  if(NEG_RX.askQ.test(t)&&(NEG_RX.strongI.test(t)||(NEG_RX.askI.test(t)&&!NEG_RX.askPrice.test(t))))tg.ask=1;
+  if(NEG_RX.share.test(t))tg.share=1;if(NEG_RX.trade.test(t))tg.trade=1;if(NEG_RX.batna.test(t))tg.batna=1;if(NEG_RX.label.test(t))tg.label=1;
+  const lastThem=[...S.lines].reverse().find(l=>l.who==="them");
+  if(lastThem){const lw=toWords(lastThem.text).slice(-4),mw=toWords(t);if(mw.length<=12&&lw.length>=3){for(const k of [3,2]){const seq=lw.slice(-k).join(" ");if(seq.split(" ").length===k&&(" "+mw.join(" ")+" ").includes(" "+seq+" ")&&k>=2){tg.mirror=1;break}}}}
+  const h=t.match(NEG_RX.hedge);if(h&&offers.length)tg.hedge=h.length;
+  const n=negNum(sc);if(offers.length){if(offers.some(p=>Object.keys(p).length>=2&&p._named>=2))tg.package=1;if(offers.length>=2)tg.meso=1;
+    const pr=offers.map(p=>p[n.k]).filter(v=>v!=null);if(pr.length)tg.precise=pr.some(v=>v>=1000?v%50!==0:v%5!==0)?1:0}
+  return tg}
+/* the other side's moves */
+function negNew(sc){const m=negMeta(sc);return {sc,round:0,lines:[{who:"them",text:sc.open}],themOffer:null,themU:null,larry:[],revealed:0,first:null,startAsp:negU(sc,sc.opener,"them"),conc:1,noOffer:0,done:false,deal:null,final:false,anchorU:null,meta:m}}
+function negAsp(S){const sc=S.sc,t=Math.min(1,(S.round*S.conc)/NEG_R),span=S.startAsp-sc.res;const recip=S.anchorU==null?0:0.7*Math.max(0,S.bestU-S.anchorU);return Math.max(sc.res,S.startAsp-span*0.55*Math.pow(t,1.2)-recip)}
+function negPick(S,target){const sc=S.sc,asp=negAsp(S),n=negNum(sc),prev=S.themOffer;
+  const mono=p=>!prev||(n.youHigh?p[n.k]>=prev[n.k]:p[n.k]<=prev[n.k]);
+  let all=S.meta.all.filter(p=>(S.themU==null||negU(sc,p,"them")<=S.themU+0.01)&&mono(p));if(!all.length)all=S.meta.all;
+  let c=all.filter(p=>{const u=negU(sc,p,"them");return u>=asp&&u<=asp+6});
+  if(!c.length){const ok=all.filter(p=>negU(sc,p,"them")>=asp);ok.sort((a,b)=>negU(sc,a,"them")-negU(sc,b,"them"));c=ok.slice(0,1);if(!c.length)c=[prev||sc.opener]}
+  const tg=target||S.themOffer||sc.opener;
+  const d=p=>Math.abs(p[n.k]-tg[n.k])/(n.hi-n.lo)+sc.issues.slice(1).reduce((a,is)=>a+(p[is.k]===tg[is.k]?0:0.35),0);
+  c.sort((a,b)=>d(a)-d(b));return c[0]}
+const negR=a=>a[Math.floor(Math.random()*a.length)];
+function negFill(S,p){const sc=S.sc,lo=[...S.larry].reverse().find(l=>l.offers.length),base=lo?lo.offers[lo.offers.length-1]:(S.themOffer||sc.opener);const q={...p};let named=0;
+  for(const is of sc.issues){if(q[is.k]!=null)named++;else q[is.k]=base[is.k]}q._named=named;return q}
+function negMove(S,text,raw){const sc=S.sc,t=text.toLowerCase().replace(/[’‘]/g,"'").trim(),n=negNum(sc);
+  const offers=raw.map(p=>negFill(S,p)),tags=negTags(sc,S,text,offers);S.round++;
+  const L={who:"you",text,offers,tags,round:S.round};S.lines.push(L);S.larry.push(L);
+  if(offers.length){if(!S.first)S.first="you";if(S.anchorU==null){S.anchorU=Math.min(...offers.map(p=>negU(sc,p,"them")));
+      if(S.first==="you")S.startAsp-=Math.min(15,(S.startAsp-S.anchorU)*0.2)+(tags.precise?2:0)}
+    S.bestU=Math.max(S.bestU??-1,...offers.map(p=>negU(sc,p,"them")))}
+  if(tags.batna)S.conc=Math.min(1.3,S.conc+0.12);
+  const say=[];let kind="counter",pkg=null,end=null;
+  // they accept the standing offer
+  if(!offers.length&&S.themOffer&&NEG_RX.accept.test(t)){pkg=S.themOffer;kind="accept";end="deal";
+    return {L,kind,pkg,end,text:negR(["Great, then we have a deal: ","Good. Deal: "])+negSayP(sc,S.themOffer)+".",move:"Agree warmly; the deal is exactly: "+negSayP(sc,S.themOffer)+"."}}
+  if(NEG_RX.walk.test(t)&&!offers.length){end="nodeal";kind="walk";return {L,kind,end,text:"I understand. If you change your mind, you know where to find me.",move:"They are walking away. Accept it politely in one sentence. Make no new offer."}}
+  const asp=negAsp(S);
+  // acceptable offer?
+  if(offers.length){const best=offers.reduce((a,p)=>negU(sc,p,"them")>negU(sc,a,"them")?p:a);
+    if(negU(sc,best,"them")>=asp){pkg=best;kind="accept";end="deal";
+      const ix=offers.indexOf(best);
+      return {L,kind,pkg,end,text:(offers.length>1?`I'll take the ${["first","second","third"][ix]||"last"} one. `:"")+negR(["All right, you have a deal: ","Okay, deal: "])+negSayP(sc,best)+".",move:(offers.length>1?`Choose their option number ${ix+1}. `:"")+"Accept. The deal is exactly: "+negSayP(sc,best)+"."}}}
+  const lo2=S.larry.filter(l=>l.offers.length);
+  if(S.round>=6&&lo2.length>=3&&S.bestU<sc.res-20){const a=Math.max(...lo2.slice(-2)[0].offers.map(p=>negU(sc,p,"them"))),b=Math.max(...lo2.slice(-1)[0].offers.map(p=>negU(sc,p,"them")));
+    if(b-a<2){end="nodeal";kind="walk";return {L,kind,end,text:"I don't think we're going to get there. Thanks for your time.",move:"You're too far apart and they aren't moving. End politely; no deal. Make no new offer."}}}
+  if(S.final){end="nodeal";kind="walk";return {L,kind,end,text:"Then I don't think we can make this work today. Thanks for your time.",move:"Their reply didn't meet your final offer. End politely; no deal. Make no new offer."}}
+  const moveBits=[];
+  if(tags.label){say.push(negR(["Yes, that's exactly it.","That's right."]));moveBits.push("Briefly agree with how they described your position.")}
+  if(tags.ask){if(S.revealed<sc.reveal.length){say.push(sc.reveal[S.revealed]);moveBits.push("Share this about what matters to you, in your own words: \""+sc.reveal[S.revealed]+"\"");S.revealed++}
+    else{say.push("I've told you what matters to me.");moveBits.push("Say you've already told them what matters to you.")}}
+  if(tags.batna){say.push(negR(["If you have other options, I understand.","Fair enough, you have choices."]));moveBits.push("Acknowledge calmly that they have other options.")}
+  const wantsPrice=NEG_RX.askPrice.test(t)&&!offers.length;
+  if(!offers.length&&!S.themOffer){S.noOffer++;
+    if(wantsPrice||S.noOffer>=2||(!tags.ask&&!tags.label)&&S.noOffer>=2){pkg={...sc.opener};S.themOffer=pkg;S.themU=negU(sc,pkg,"them");if(!S.first)S.first="them";kind="open";
+      say.push(`${sc.ask} ${negSayP(sc,pkg)}.`);moveBits.push("Make your opening offer, exactly: "+negSayP(sc,pkg)+".")}
+    else{kind="talk";if(!say.length)say.push(negR(["What did you have in mind?","Happy to talk. What would you offer?"]));moveBits.push("Make no offer yet. Invite them to say what they have in mind.")}
+    return {L,kind,pkg,end,text:say.join(" "),move:moveBits.join(" ")}}
+  if(!offers.length){kind="hold";if(!say.length)say.push(negR(["My offer stands: ","I'm still at "])+negSayP(sc,S.themOffer)+". What can you do?");
+    else say.push("So I'm still at "+negSayP(sc,S.themOffer)+".");moveBits.push("Make no new offer. Restate your current offer exactly: "+negSayP(sc,S.themOffer)+".");return {L,kind,pkg:S.themOffer,end,text:say.join(" "),move:moveBits.join(" ")}}
+  const best=offers.reduce((a,p)=>negU(sc,p,"them")>negU(sc,a,"them")?p:a),bu=negU(sc,best,"them");
+  if(offers.length>1){const ix=offers.indexOf(best);say.push(`Of those, the ${["first","second","third"][ix]||"last"} one is closer for me.`);moveBits.push(`Say option ${ix+1} of theirs is closer for you.`)}
+  if(S.larry.filter(l=>l.offers.length).length===1&&(bu<sc.res-25||offers.some(p=>negExtreme(sc,p)))){say.push("That's a long way from where I am.");moveBits.push("React to how far their offer is from yours.");S.startAsp+=3}
+  const lastRound=S.round>=NEG_R;
+  pkg=negPick(S,best);S.themOffer=pkg;S.themU=negU(sc,pkg,"them");if(!S.first)S.first="them";
+  if(lastRound){S.final=true;say.push("This is as far as I can go: "+negSayP(sc,pkg)+".");moveBits.push("Make your final offer, exactly: "+negSayP(sc,pkg)+". Say it's as far as you can go.")}
+  else{const ph=negR([["I could do ","."],["How about ","?"],["The best I can do right now is ","."],["Let me meet you partway: ","."]]);say.push(ph[0]+negSayP(sc,pkg)+ph[1]);moveBits.push("Counter-offer exactly: "+negSayP(sc,pkg)+".")}
+  return {L,kind:lastRound?"final":"counter",pkg,end,text:say.join(" "),move:moveBits.join(" ")}}
+/* scoring */
+const negExtreme=(sc,p)=>{const n=negNum(sc),v=p[n.k];if(v==null)return false;const sp=n.hi-n.lo;return n.youHigh?v>n.hi+0.1*sp:v<n.lo-0.1*sp};
+function negScore(S){const sc=S.sc,m=S.meta,n=negNum(sc),ls=S.larry,tac={};const notes=[];
+  const any=k=>ls.some(l=>l.tags[k]);const offerLines=ls.filter(l=>l.offers.length);
+  tac.first=S.first==="you"?6:0;
+  if(S.anchorU!=null){const u=S.anchorU,fo=ls.find(l=>l.offers.length),ex=u<sc.res-25||(fo&&fo.offers.some(p=>negExtreme(sc,p)));tac.anchor=ex?3:u<=sc.res+5?6:u<=sc.res+15?3:0;if(ex)notes.push("Your opening was extreme. It may work in one deal, but in studies it caused more walk-outs.")}else tac.anchor=0;
+  tac.ask=any("ask")?10:any("share")?5:0;
+  tac.package=offerLines.some(l=>l.offers.some(p=>p._named>=2))?6:0;
+  tac.trade=any("trade")?8:0;
+  {const ml=ls.find(l=>l.offers.length>=2);if(ml){const us=ml.offers.map(p=>negU(sc,p,"you"));tac.meso=Math.max(...us)-Math.min(...us)<=8?6:3;if(tac.meso===3)notes.push("Your packages weren't equally good for you. Equal packages are what the research tested.")}else tac.meso=0}
+  {const f=offerLines[0];tac.precise=f&&f.offers.some(p=>{const v=p[n.k];return v>=1000?v%50!==0:v%5!==0})?4:0}
+  tac.batna=any("batna")?4:0;
+  const tacT=Object.values(tac).reduce((a,b)=>a+b,0);let out=0,joint=0,uY=null,uT=null;
+  if(S.deal){uY=negU(sc,S.deal,"you");uT=negU(sc,S.deal,"them");out=Math.round(35*Math.max(0,Math.min(1,(uY-m.batna)/(m.maxF-m.batna))));joint=Math.round(15*Math.min(1,(uY+uT)/m.maxJ));
+    if(uY<m.batna)notes.push("This deal was worth less to you than your alternative. Walking away would have been better.")}
+  else{const lastU=S.themOffer?negU(sc,S.themOffer,"you"):0;if(S.themOffer&&lastU>m.batna){notes.push("Their last offer was better for you than your alternative, so walking away cost you.")}else{out=20;notes.push("No deal, but their offers were worse than your alternative, so walking away was reasonable.")}}
+  return {score:Math.min(100,out+joint+tacT),out,joint,tac,tacT,uY,uT,notes}}
+function negLineNotes(S){const sc=S.sc,n=negNum(sc),res=[];let firstOffer=true,asked=false;
+  for(const l of S.larry){const good=[],tips=[];
+    if(l.tags.ask){good.push("Asked about their interests");asked=true}else if(l.tags.share)good.push("Shared your priorities");
+    if(l.tags.trade)good.push("Offered a trade");if(l.offers.length>=2)good.push("Offered several packages");else if(l.offers.some(p=>p._named>=2))good.push("Put the issues together");
+    if(l.tags.batna)good.push("Mentioned your alternative");
+    if(l.offers.length){const pr=l.offers.map(p=>p[n.k]).filter(v=>v!=null);if(firstOffer){if(S.first==="you")good.push("Made the first offer");
+        if(pr.length&&!l.tags.precise){const v=pr[0],eg=v>=1000?v+(v%100===0?75:25)*(sc.issues[0].youHigh?1:-1):v+(sc.issues[0].youHigh?2:-2);tips.push(`A precise number like ${n.fmt(eg)} sounds more researched than ${n.fmt(v)}.`)}else if(l.tags.precise)good.push("Used a precise number");
+        if(!asked)tips.push("You made this offer before asking what mattered to them.");firstOffer=false}
+      if(l.offers.every(p=>p._named<2)&&l.offers.length===1)tips.push("Name the other terms too, not just the "+n.label.toLowerCase()+".")}
+    if(l.tags.label)good.push("Labelled their view (popular, not proven)");if(l.tags.mirror)good.push("Mirrored their words (popular, not proven)");
+    if(l.tags.hedge)tips.push("Words like \"just\" and \"maybe\" soften an offer. Say the number plainly. (Coach's tip, not from the studies.)");
+    res.push({text:l.text,good,tips,read:l.offers.map(p=>negLabelP(sc,p))})}
+  return res}
+window.__neg={NEG_SCEN,negU,negAll,negMeta,negParse,negTags,negNew,negMove,negScore,negLineNotes,negAsp,negSayP,negLabelP};
+/* ---------- negotiation UI ---------- */
+const negHist=()=>store.get("neg",[]);
+function negModeText(){return sampleFn?"Here, Claude writes what the other side says, so it answers your actual words. When it makes or accepts an offer, and its limits, follow fixed rules, the same as on your GitHub site, so your scores compare from one round to the next.":"Here, the other side runs on built-in rules. It reacts to your numbers, questions and trades, but its wording is simpler. On your Claude page, Claude writes its words more naturally; the offers and scoring are the same."}
+function negMicHint(){return dictReady?"Tap Speak and talk, or type.":(SR&&!isIOS)?"Tap Speak and talk, or type.":"To speak instead of typing, tap the microphone key on your keyboard."}
+function renderNeg(){if(NS&&!NS.done)return;$("#negSetup").hidden=!!NS;$("#negMode").textContent=negModeText();
+  $("#negScen").innerHTML=NEG_SCEN.map(s=>`<button class="scen" data-scen="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.line)}</span></button>`).join("");
+  for(const b of document.querySelectorAll("[data-scen]"))b.onclick=()=>negStart(b.dataset.scen);
+  $("#negTac").innerHTML=NEG_TACTICS.map(t=>`<li><b>${esc(t.name)}</b> <span class="lvl">${esc(t.lvl)} · ${t.pts} points</span><br>${esc(t.how)}<br><span class="soft">${esc(t.src)}</span></li>`).join("")+NEG_GUIDE.map(t=>`<li><b>${esc(t.name)}</b> <span class="lvl">${esc(t.lvl)} · no points</span><br><span class="soft">${esc(t.txt)}</span></li>`).join("");
+  const h=negHist();$("#negProg").hidden=!h.length;if(h.length){const last=h.slice(-5);
+    $("#negProgRows").innerHTML=h.slice(-8).reverse().map(r=>`<tr><td>${esc(new Date(r.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}</td><td>${esc((NEG_SCEN.find(s=>s.id===r.sc)||{}).title||r.sc)}</td><td>${r.deal?"Deal":"No deal"}</td><td>${r.uY!=null?Math.round(r.uY)+" of "+Math.round(r.maxF):"–"}</td><td><b>${r.score}</b></td></tr>`).join("");
+    $("#negUse").innerHTML=NEG_TACTICS.map(t=>{const c=last.filter(r=>r.tac&&r.tac[t.k]>0).length;return `<li>${esc(t.name)}: ${c} of the last ${last.length}</li>`}).join("");
+    $("#negBest").textContent=Math.max(...h.map(r=>r.score))}}
+function negStart(id){const sc=NEG_SCEN.find(s=>s.id===id);NS=negNew(sc);$("#negSetup").hidden=true;$("#negRes").hidden=true;$("#negRun").hidden=false;
+  $("#negBrief").innerHTML=`<b>${esc(sc.title)}</b><br>${esc(sc.brief)}<br><span class="soft">If there's no deal: ${esc(sc.alt)}</span>`;
+  $("#negPts").innerHTML=sc.issues.map(is=>is.type==="num"?`<li>${esc(is.label)}: up to ${is.you} points, more the ${is.youHigh?"higher":"lower"} it is (${esc(is.fmt(is.lo))} to ${esc(is.fmt(is.hi))})</li>`:`<li>${esc(is.label)}: ${is.opts.map(o=>esc(o.label)+" "+o.you).join(", ")}</li>`).join("")+`<li>Your alternative is worth ${Math.round(NS.meta.batna)} points.</li>`;
+  $("#negHint").textContent=negMicHint();$("#negMic").hidden=!(dictReady||(SR&&!isIOS));$("#negIn").value="";negRender();negPreview();setTimeout(()=>{try{$("#negRun").scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}},50)}
+function negRender(){const S=NS;$("#negChat").innerHTML=S.lines.map(l=>`<div class="msg ${l.who}"><small>${l.who==="you"?"You":esc(S.sc.role[0].toUpperCase()+S.sc.role.slice(1))}</small>${esc(l.text)}${l.who==="you"&&l.offers.length?`<span class="read">Offer read as: ${l.offers.map(p=>esc(negLabelP(S.sc,p))).join(" <i>or</i> ")}</span>`:""}</div>`).join("")+(negBusy?`<div class="msg them typing"><small>${esc(S.sc.role)}</small>…</div>`:"");
+  $("#negRound").textContent=Math.min(NEG_R,S.round+1);$("#negAccept").disabled=!S.themOffer||S.done;const c=$("#negChat");c.scrollTop=c.scrollHeight}
+let negOv={};
+function negPreview(){if(!NS)return;const sc=NS.sc,raw=negParse(sc,$("#negIn").value);
+  if(Object.keys(negOv).length){if(!raw.length)raw.push({});for(const p of raw)Object.assign(p,negOv)}
+  const full=raw.map(p=>negFill(NS,p));
+  $("#negPrev").innerHTML=(full.length?`Your offer, as I read it: <b>${full.map(p=>esc(negLabelP(sc,p))).join("</b> or <b>")}</b>`:"No offer in this message yet.")+
+    `<span class="chips negopts">${sc.issues.slice(1).map(is=>`<button type="button" data-ni="${is.k}" aria-pressed="${negOv[is.k]?"true":"false"}">${esc(is.label)}: ${esc((is.opts.find(o=>o.v===(negOv[is.k]||(full[0]||{})[is.k]))||{label:"set"}).label)}</button>`).join("")}</span>`;
+  for(const b of document.querySelectorAll("[data-ni]"))b.onclick=()=>{const is=sc.issues.find(i=>i.k===b.dataset.ni),cur=negOv[is.k]||((full[0]||{})[is.k]),ix=is.opts.findIndex(o=>o.v===cur);negOv[is.k]=is.opts[(ix+1)%is.opts.length].v;negPreview()}}
+async function negPolish(S,mv,larryText){if(!sampleFn)return mv.text;
+  const hist=S.lines.slice(-7,-1).map(l=>(l.who==="you"?"Them: ":"You: ")+l.text).join("\n");
+  const prompt=`You are role-playing ${S.sc.role} in a negotiation practice app. Stay in character and sound like a real person talking.\nYour situation: ${S.sc.them}\nRecent conversation:\n${hist||"(just started)"}\nThey just said: "${larryText}"\nYour move, decided by the app. Follow it exactly: ${mv.move}\nWrite your reply in one to three short spoken sentences of plain English, reacting naturally to what they said. Use no numbers, prices, percentages or terms other than the ones in your move, and write every number as digits. Don't coach them or mention the app. Reply with JSON only: {"reply": "..."}`;
+  try{const r=await Promise.race([sampleFn.json(prompt,{model:"claude-opus-5-6"}),new Promise((_,j)=>setTimeout(()=>j("timeout"),20000))]);
+    const rep=r&&typeof r.reply==="string"?r.reply.trim():"";if(!rep||rep.length>500)return mv.text;
+    const allowed=new Set([...(mv.text+" "+larryText).matchAll(/\d[\d,]*/g)].map(m=>m[0].replace(/,/g,"")));
+    for(const m of rep.matchAll(/\d[\d,]*/g))if(!allowed.has(m[0].replace(/,/g,"")))return mv.text;
+    return rep}catch(e){return mv.text}}
+async function negSend(textIn){if(!NS||NS.done||negBusy)return;const text=(textIn??$("#negIn").value).trim();if(!text){$("#negIn").focus();return}
+  negMicStop();const raw=negParse(NS.sc,text);if(Object.keys(negOv).length){if(!raw.length)raw.push({});for(const p of raw){for(const k in negOv)if(p[k]==null)p[k]=negOv[k]}}
+  const mv=negMove(NS,text,raw);negOv={};$("#negIn").value="";negBusy=true;negRender();negPreview();
+  const reply=await negPolish(NS,mv,text);negBusy=false;NS.lines.push({who:"them",text:reply,pkg:mv.pkg,kind:mv.kind});
+  if(mv.end==="deal"){NS.deal=mv.pkg}if(mv.end)negFinish();else negRender()}
+function negFinish(){const S=NS;S.done=true;negRender();const r=negScore(S),sc=S.sc,m=S.meta;
+  const h=negHist();h.push({at:Date.now(),sc:sc.id,score:r.score,deal:!!S.deal,uY:r.uY,maxF:m.maxF,tac:r.tac,out:r.out,joint:r.joint,rounds:S.round});store.set("neg",h.slice(-200));
+  const prev=h.slice(0,-1).filter(x=>x.sc===sc.id).slice(-1)[0];
+  $("#negRun").hidden=true;$("#negRes").hidden=false;$("#negScore").textContent=r.score;
+  $("#negDelta").textContent=prev?(r.score>prev.score?`Up ${r.score-prev.score} on your last time with this situation.`:r.score<prev.score?`Down ${prev.score-r.score} on your last time with this situation.`:"The same as your last time with this situation."):"Your first time with this situation.";
+  $("#negOutcome").innerHTML=S.deal?`Deal: <b>${esc(negLabelP(sc,S.deal))}</b>. Worth ${Math.round(r.uY)} of the ${Math.round(m.maxF)} points you could have reached (your alternative: ${Math.round(m.batna)}).`:`No deal. Your alternative is worth ${Math.round(m.batna)} points.`;
+  $("#negParts").innerHTML=`<li>Your deal: ${r.out} of 35</li><li>Value for both sides: ${r.joint} of 15</li>`+NEG_TACTICS.map(t=>`<li class="${r.tac[t.k]?"":"soft"}">${r.tac[t.k]?"✓":"–"} ${esc(t.name)}: ${r.tac[t.k]} of ${t.pts}</li>`).join("");
+  $("#negNotes").innerHTML=r.notes.map(x=>`<p>${esc(x)}</p>`).join("");
+  $("#negLines").innerHTML=negLineNotes(S).map(l=>`<li><q>${esc(l.text)}</q>${l.read.length?`<br><span class="soft small">Offer: ${l.read.map(esc).join(" or ")}</span>`:""}${l.good.map(g=>`<br><span class="ok">✓ ${esc(g)}</span>`).join("")}${l.tips.map(g=>`<br><span class="rose">→ ${esc(g)}</span>`).join("")}</li>`).join("");
+  const missed=NEG_TACTICS.filter(t=>!r.tac[t.k]);$("#negMissed").innerHTML=missed.length?missed.map(t=>`<li><b>${esc(t.name)}.</b> ${esc(t.how)}</li>`).join(""):"<li>You used every scored tactic. Well done.</li>";
+  $("#negThem").innerHTML=`${esc(sc.them)}<br>Their lowest acceptable deal was worth ${sc.res} of their points. The best deal you could have reached: <b>${esc(negLabelP(sc,m.best))}</b>, worth ${Math.round(m.maxF)} points to you.`;
+  $("#negCoach").hidden=!sampleFn;$("#negCoachOut").innerHTML="";try{$("#negRes").scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}}
+async function negCoach(){if(!sampleFn||!NS)return;const S=NS;$("#negCoach").disabled=true;$("#negCoachOut").textContent="Asking Claude for better wording…";
+  const tr=S.lines.map(l=>(l.who==="you"?"Learner: ":"Other side: ")+l.text).join("\n");
+  const prompt=`A learner practised a negotiation. Situation: ${S.sc.brief}\nTranscript:\n${tr}\nPick up to three of the learner's lines that could be stronger. For each, suggest a better way to say it, using research-backed tactics: asking about the other side's interests, trading across issues ("if you…, I can…"), offering two or three equal packages, precise numbers, naming several terms in one offer, mentioning a real alternative calmly. Keep each suggestion under 30 words, natural and spoken. Reply with JSON only: {"notes":[{"line":"the learner's line, copied exactly","better":"suggested wording","why":"one short reason"}]}`;
+  try{const r=await Promise.race([sampleFn.json(prompt,{model:"claude-opus-5-6"}),new Promise((_,j)=>setTimeout(()=>j("timeout"),30000))]);
+    const ns=(r&&Array.isArray(r.notes)?r.notes:[]).slice(0,3).filter(x=>x&&x.better);
+    $("#negCoachOut").innerHTML=ns.length?ns.map(x=>`<li><q>${esc(x.line||"")}</q><br>Try: <b>${esc(x.better)}</b><br><span class="soft small">${esc(x.why||"")}</span></li>`).join(""):"Claude didn't return suggestions. Try again."}
+  catch(e){$("#negCoachOut").textContent="Couldn't reach Claude just now. Try again."}$("#negCoach").disabled=false}
+function negMicStop(){if(negListen){negListen=null;try{dict&&dict.stop()}catch(e){}}if(negSR){try{negSR.stop()}catch(e){}negSR=null}$("#negMic").textContent="Speak"}
+function negMic(){if(negListen||negSR){negMicStop();return}const box=$("#negIn"),base=box.value?box.value.trim()+" ":"";
+  if(dictReady&&dict){let fin="";negListen=(text,final)=>{if(final)fin+=text+" ";box.value=(base+fin+(final?"":text)).trim();negPreview()};
+    dict.start().then(()=>{$("#negMic").textContent="Stop"},()=>{negListen=null;$("#negHint").textContent="Speech to text didn't start. You can type instead."});return}
+  if(SR&&!isIOS){const r=new SR();negSR=r;r.lang="en-US";r.interimResults=true;r.continuous=true;let fin="";
+    r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)fin+=e.results[i][0].transcript+" ";else it+=e.results[i][0].transcript}box.value=(base+fin+it).trim();negPreview()};
+    r.onend=()=>{if(negSR===r)negMicStop()};r.onerror=()=>{};try{r.start();$("#negMic").textContent="Stop"}catch(e){negSR=null}}}
+$("#negSend").onclick=()=>negSend();
+$("#negIn").addEventListener("input",negPreview);
+$("#negIn").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!("ontouchstart" in window)){e.preventDefault();negSend()}});
+$("#negMic").onclick=negMic;
+$("#negAccept").onclick=()=>{if(NS&&NS.themOffer&&!NS.done)negSend("I accept your offer.")};
+$("#negEnd").onclick=()=>{if(!NS||NS.done)return;negMicStop();NS.lines.push({who:"you",text:"(Ended without a deal)",offers:[],tags:{}});negFinish()};
+$("#negAgain").onclick=()=>{const id=NS.sc.id;NS=null;negStart(id)};
+$("#negOther").onclick=()=>{NS=null;$("#negRes").hidden=true;$("#negRun").hidden=true;renderNeg()};
+$("#negCoach").onclick=negCoach;
+
 window.__speechCoach={analyze,frameFeat,countFillers,recommend,streak,todayWord,stemRe};
 }
 </script>
